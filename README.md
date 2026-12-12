@@ -10,17 +10,20 @@ month under the real US constitutional rules.
 
 ## Status
 
-Stage 1 of 8: **the map.** Each game generates a new continent from a seed, with 50
-fictional states in 7 regions. Every state has its own terrain, rivers, population,
-economy and community mix. House seats and electoral votes are apportioned from
-population. Tap any state to see its profile.
+Stage 2 of 8: **the map, the people and the starting government.** Each game generates a
+new continent from a seed, with 50 fictional states in 7 regions, each with its own terrain,
+rivers, population, economy and community mix. A simulated election seats the House, Senate,
+President, governors and state legislatures; a 9-justice Supreme Court is appointed; and every
+state starts with six wellbeing gauges. The monthly turn and your role as Arbiter come next.
 
 The full plan is in [DESIGN.md](DESIGN.md).
 
-## How to play (stage 1)
+## How to play (so far)
 
 - Tap a state to open its profile; tap a neighbour chip to jump to it.
-- Map views: Regions, Terrain, Population, Communities, Economy, Votes.
+- Map views: Regions, Terrain, People, Politics, Wellbeing, Votes (most have options
+  along the top of the map).
+- **Capitol** tab: the President, Congress, Supreme Court, the five parties and the calendar.
 - Zoom with the + and − buttons or with a pinch; drag to pan while zoomed.
 - The **States** tab lists all 50 states, so tiny ones are easy to reach.
 - **Game** tab: make a new continent (optionally from a seed), copy the full save,

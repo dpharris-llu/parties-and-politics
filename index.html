@@ -31,7 +31,7 @@
   #map { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
   #zoom { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; }
   #zoom button { width: 44px; padding: 0; font-size: 22px; background: rgba(255,253,248,.92); }
-  #legend { position: absolute; left: 10px; bottom: 10px; background: rgba(255,253,248,.93); border: 1px solid var(--line);
+  #legend { position: absolute; left: 10px; bottom: 10px; background: rgba(255,253,248,.96); border: 1px solid var(--line);
     border-radius: 10px; padding: 8px 10px; font-size: 13px; max-width: 60%; }
   #legend .row { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
   #legend .sw { width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(0,0,0,.2); flex: none; }
@@ -50,7 +50,7 @@
   .stat b { display: block; font-size: 17px; }
   .stat span { font-size: 12px; color: var(--muted); }
   .bar { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 14px; }
-  .bar .lbl { width: 150px; flex: none; }
+  .bar .lbl { width: 158px; flex: none; }
   .bar .track { flex: 1; height: 12px; background: var(--bg); border-radius: 6px; overflow: hidden; }
   .bar .fill { height: 100%; border-radius: 6px; }
   .bar .val { width: 38px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -71,6 +71,23 @@
   .chron { font-size: 14px; border-bottom: 1px solid var(--line); padding: 6px 0; }
   .chron .when { color: var(--muted); font-size: 12px; }
   .empty { color: var(--muted); padding: 20px 0; text-align: center; }
+  #subbar { position: absolute; left: 10px; top: 10px; right: 66px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; }
+  #subbar button { pointer-events: auto; min-height: 40px; background: rgba(255,253,248,.94); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+  #subbar button.on { background: var(--accent); color: #fff; }
+  #legend .body { display: flex; flex-wrap: wrap; gap: 0 14px; max-width: 330px; }
+  .stack { display: flex; height: 16px; border-radius: 5px; overflow: hidden; background: var(--bg); position: relative; margin: 4px 0 3px; }
+  .stack > span { display: block; height: 100%; }
+  .stack .mark { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #23262b; margin-left: -1px; }
+  .stackkey { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  .pchip { display: inline-block; color: #fff; font-size: 12px; font-weight: 600; border-radius: 10px; padding: 1px 8px; vertical-align: 1px; }
+  .kv { margin: 3px 0; }
+  .party { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin: 6px 0; }
+  .pnums { font-size: 13px; margin-top: 3px; }
+  .issue { margin: 8px 0 10px; }
+  .iname { font-size: 13px; font-weight: 600; }
+  .itrack { position: relative; height: 22px; border-bottom: 1px solid var(--line); margin: 2px 7px 0; }
+  .idot { position: absolute; width: 12px; height: 12px; border-radius: 50%; margin-left: -6px; border: 1.5px solid #fff; }
+  .iends { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); }
   #toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); background: #23262b; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 10; }
   #toast.show { opacity: .95; }
   #busy { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; color: #fff; font-size: 18px; background: rgba(20,40,60,.55); }
@@ -97,6 +114,7 @@
         <button id="zout" aria-label="Zoom out">−</button>
         <button id="zreset" aria-label="Reset view" style="font-size:15px">⤢</button>
       </div>
+      <div id="subbar"></div>
       <div id="legend"></div>
       <div id="busy">Drawing a new continent…</div>
     </div>
@@ -113,7 +131,7 @@
    Parties and Politics — stage 1: the generated map of 50 states
    Everything is seeded: the same seed always gives the same continent.
    ===================================================================== */
-const GAME = 'parties-and-politics', SAVE_VERSION = 1, BUILD = '0.1.0 (map)';
+const GAME = 'parties-and-politics', SAVE_VERSION = 1, BUILD = '0.2.0 (people and politics)';
 const W = 240, H = 150, N = W * H;
 const SAVE_KEY = 'pnp_save_v1';
 
@@ -792,6 +810,259 @@ function generateWorld(seedStr) {
 }
 
 /* =====================================================================
+   PEOPLE AND POLITICS (stage 2)
+   Uses its own random stream so the map for a seed never changes.
+   ===================================================================== */
+const ISSUES = [
+  { key: 'economy', name: 'Economy', lo: 'Markets first', hi: 'Public investment' },
+  { key: 'health', name: 'Healthcare', lo: 'Private choice', hi: 'Public coverage' },
+  { key: 'education', name: 'Education', lo: 'Local control', hi: 'National funding' },
+  { key: 'security', name: 'Security', lo: 'Prevention', hi: 'Enforcement' },
+  { key: 'environment', name: 'Environment', lo: 'Growth first', hi: 'Strong protection' },
+  { key: 'rights', name: 'Rights', lo: 'Local norms', hi: 'Federal protections' },
+  { key: 'taxes', name: 'Taxes', lo: 'Lower taxes', hi: 'Fund programs' },
+];
+const PARTIES = [
+  { key: 'C', name: 'Commonwealth', full: 'Commonwealth Party', color: '#3f63b8', tagline: 'Public investment, universal health coverage, civil rights',
+    pos: { economy: 1.5, health: 2, education: 1.5, security: -0.5, environment: 1.5, rights: 2, taxes: 1 } },
+  { key: 'H', name: 'Homestead', full: 'Homestead Party', color: '#c0532e', tagline: 'Low taxes, local control, public safety, energy production',
+    pos: { economy: -1.5, health: -1.5, education: -1.5, security: 1.5, environment: -1.5, rights: -1, taxes: -2 } },
+  { key: 'F', name: 'Forge', full: 'Forge Party', color: '#8a63a8', tagline: 'Protect industry and jobs, worker health care, trade limits',
+    pos: { economy: 2, health: 1, education: 0, security: 1, environment: -1, rights: -0.5, taxes: 0 } },
+  { key: 'V', name: 'Verdant', full: 'Verdant Party', color: '#3f9a5c', tagline: 'Climate action, conservation, clean energy, transit',
+    pos: { economy: 1, health: 1.5, education: 1, security: -1, environment: 2, rights: 1.5, taxes: 1 } },
+  { key: 'K', name: 'Concord', full: 'Concord Party', color: '#d6a21e', tagline: 'Balanced budgets, clean government, election reform',
+    pos: { economy: -0.5, health: 0, education: 0.5, security: 0, environment: 0.5, rights: 0.5, taxes: -1 } },
+];
+const PK = PARTIES.map(p => p.key);
+const PARTY = Object.fromEntries(PARTIES.map(p => [p.key, p]));
+// how each community tends to vote (shares sum to 1)
+const COMMUNITY_LEAN = {
+  harbor:   { C: .54, H: .21, F: .03, V: .14, K: .08 },
+  farms:    { C: .20, H: .60, F: .09, V: .03, K: .08 },
+  mill:     { C: .30, H: .29, F: .33, V: .02, K: .06 },
+  frontier: { C: .17, H: .66, F: .06, V: .04, K: .07 },
+  sunbelt:  { C: .33, H: .43, F: .03, V: .04, K: .17 },
+  delta:    { C: .55, H: .33, F: .06, V: .02, K: .04 },
+  campus:   { C: .40, H: .13, F: .02, V: .27, K: .18 },
+  timber:   { C: .20, H: .40, F: .34, V: .03, K: .03 },
+};
+const GAUGES = [
+  { key: 'happiness', name: 'Happiness', speed: 'months' },
+  { key: 'wealth', name: 'Wealth', speed: '1–2 years' },
+  { key: 'health', name: 'Health', speed: '5–10 years' },
+  { key: 'education', name: 'Education', speed: '5–10 years' },
+  { key: 'safety', name: 'Safety', speed: 'months' },
+  { key: 'trust', name: 'Trust', speed: '6–12 months' },
+];
+const FIRST_NAMES = ['Ada','Adrian','Aisha','Alma','Amara','Andre','Anika','Arturo','Beatriz','Ben','Callum','Camila','Clara','Dalia','Darius','Dev','Elena','Elias','Emeka','Esther','Farah','Felix','Gwen','Hana','Hector','Imani','Ines','Isaac','Jada','Jonah','Juno','Kai','Kenji','Lara','Leon','Lucia','Malik','Marisol','Mateo','Maya','Mei','Nadia','Naveen','Nora','Omar','Oren','Paloma','Priya','Quinn','Rafael','Rania','Rhys','Rosa','Ruth','Samir','Sofia','Tariq','Tess','Theo','Uma','Vera','Wade','Wren','Yusuf','Zara','Grant','Molly','Walt','June','Hollis','Dale','Cora','Silas','Etta','Boyd','Lorna','Russ','Verna','Clint','Della','Mariah','Tobias','Ingrid','Marcus','Lupe','Cyrus','Odette','Reuben','Sunita','Hal'];
+const LAST_NAMES = ['Abernathy','Alvarez','Banks','Barrow','Becker','Bishop','Castillo','Chao','Coulter','Dabrowski','Delgado','Draper','Ellison','Esposito','Farrow','Fontaine','Garrity','Guzman','Hale','Hargrove','Huang','Ibarra','Jansen','Kaur','Kearney','Kowal','Lachance','Lindqvist','Maddox','Marsh','Navarro','Novak','Okafor','Oduya','Pell','Pruitt','Quan','Rasmussen','Reyes','Rourke','Sandoval','Sato','Shaw','Sorensen','Tamura','Thorne','Varga','Webb','Whitlock','Yazzie','Zielinski','Mercer','Halvorsen','Prewitt','Cardenas','Osei','Brandt','Calloway','Doyle','Ferreira','Gallo','Holm','Iyer','Joubert','Kimura','Lund','Moreau','Nakamura','Ortega','Pak','Ramos','Sinclair','Tran','Ueda','Voss','Wilder','Ybarra','Achterberg','Bello','Cruz','Dunleavy','Eckert','Fairweather','Gutierrez','Haddad','Isaksen','Juarez','Kovac','Lowell','Mwangi','Nguyen','Oyelaran','Petrakis','Quintero','Rios','Strand','Tolliver','Valdez','Whitfield'];
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const monthLabel = m => `${MONTHS[((m % 12) + 12) % 12]}, Year ${Math.floor(m / 12) + 1}`;
+const ELECTION_MONTH = y => (y - 1) * 12 + 10; // November of Year y
+
+function normShares(o) { const t = PK.reduce((a, k) => a + Math.max(0, o[k]), 0) || 1; const r = {}; for (const k of PK) r[k] = Math.max(0, o[k]) / t; return r; }
+function plurality(sh) { return PK.reduce((b, k) => sh[k] > sh[b] ? k : b, PK[0]); }
+function issueDistance(a, b) { return ISSUES.reduce((s, i) => s + Math.abs(PARTY[a].pos[i.key] - PARTY[b].pos[i.key]), 0); }
+
+function generatePolitics(world) {
+  const rnd = mulberry32(hashStr(world.seed + '|politics'));
+  const gauss = () => { let u = 0, v = 0; while (!u) u = rnd(); while (!v) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  const pick = a => a[Math.floor(rnd() * a.length)];
+  const usedPeople = new Set();
+  const person = () => { for (let t = 0; t < 50; t++) { const n = pick(FIRST_NAMES) + ' ' + pick(LAST_NAMES); if (!usedPeople.has(n)) { usedPeople.add(n); return n; } } return pick(FIRST_NAMES) + ' ' + pick(LAST_NAMES) + ' Jr.'; };
+  const states = world.states;
+  const URBAN = { harbor: 1, campus: 1, sunbelt: 0.6, mill: 0.3, delta: 0.1, farms: -1, frontier: -1, timber: -0.8 };
+
+  // regional political flavour: each region tilts a little toward one major party
+  const regionTilt = world.regions.map(() => gauss() * 0.035);
+  const regionMinor = world.regions.map(() => ({ F: Math.max(0, gauss() * 0.02), V: Math.max(0, gauss() * 0.015), K: Math.max(0, gauss() * 0.02) }));
+
+  function sharesFor(comm, st, extraTilt = 0) {
+    const o = { C: 0, H: 0, F: 0, V: 0, K: 0 };
+    for (const c of COMMUNITIES) { const w = (comm[c.key] || 0) / 100; for (const k of PK) o[k] += w * COMMUNITY_LEAN[c.key][k]; }
+    const tilt = regionTilt[st.region] + st.tilt + extraTilt;
+    o.C += tilt; o.H -= tilt;
+    const rm = regionMinor[st.region]; o.F += rm.F; o.V += rm.V; o.K += rm.K;
+    return normShares(o);
+  }
+  // a minor party with roots in these communities (weighted by its support there)
+  const minorPick = comm => {
+    const wts = ['F', 'V', 'K'].map(m => Math.pow(COMMUNITIES.reduce((a, c) => a + (comm[c.key] || 0) * COMMUNITY_LEAN[c.key][m], 0), 0.6));
+    let r = rnd() * wts.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < 3; i++) { r -= wts[i]; if (r <= 0) return ['F', 'V', 'K'][i]; }
+    return 'K';
+  };
+  for (const st of states) st.tilt = gauss() * 0.04;
+  // centre the national vote between the two big parties, then add a random national mood
+  {
+    let c = 0, h = 0, tp = 0;
+    for (const st of states) { const sh = sharesFor(st.communities, st); c += sh.C * st.pop; h += sh.H * st.pop; tp += st.pop; }
+    const shift = (h - c) / tp / 2 + gauss() * 0.015;
+    for (const st of states) st.tilt += shift;
+  }
+  for (const st of states) st.lean = sharesFor(st.communities, st);
+
+  /* ---- House: 435 districts ---- */
+  const house = []; // {state, district, party, name, margin}
+  for (const st of states) {
+    st.delegation = Object.fromEntries(PK.map(k => [k, 0]));
+    const k = st.seats;
+    for (let d = 0; d < k; d++) {
+      const t = k === 1 ? 0.5 : d / (k - 1); // 0 = most rural district, 1 = most urban
+      const comm = {};
+      for (const c of COMMUNITIES) {
+        const u = URBAN[c.key];
+        const f = k === 1 ? 1 : Math.max(0.05, 1 + u * (t - 0.5) * 1.8);
+        comm[c.key] = (st.communities[c.key] || 0) * f * Math.exp(gauss() * 0.35);
+      }
+      const sum = Object.values(comm).reduce((a, b) => a + b, 0) || 1; for (const c in comm) comm[c] = comm[c] / sum * 100;
+      let sh = sharesFor(comm, st, gauss() * 0.05);
+      if (rnd() < 0.24) { const m = minorPick(comm); sh[m] += 0.13 + rnd() * 0.14; sh = normShares(sh); } // local stronghold / strong candidate
+      const w = plurality(sh);
+      const sorted = PK.map(p => sh[p]).sort((a, b) => b - a);
+      house.push({ state: st.id, district: d + 1, party: w, name: person(), margin: sorted[0] - sorted[1] });
+      st.delegation[w]++;
+    }
+  }
+
+  /* ---- Senate: three classes, each state's two seats in different classes ---- */
+  const order = states.map(s => s.id);
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  const classSwing = [gauss() * 0.03, gauss() * 0.03, gauss() * 0.03];
+  const senate = [];
+  order.forEach((sid, i) => {
+    const st = states[sid];
+    const pair = [[0, 1], [1, 2], [2, 0]][i % 3];
+    st.senators = [];
+    for (const cls of pair) {
+      let sh = { ...st.lean };
+      for (const m of ['F', 'V', 'K']) sh[m] *= 0.7;
+      sh.C += classSwing[cls] + 0.012 + gauss() * 0.035; sh.H -= classSwing[cls] + 0.012;
+      if (rnd() < 0.07) { const m = minorPick(st.communities); sh[m] += 0.2 + rnd() * 0.1; }
+      sh = normShares(sh);
+      const sen = { state: sid, cls, party: plurality(sh), name: person(), nextElection: ELECTION_MONTH(2 + cls * 2), firstElected: -(rnd() * 16 | 0) };
+      senate.push(sen); st.senators.push(sen);
+    }
+  });
+
+  /* ---- Governors and legislatures ---- */
+  for (const st of states) {
+    let sh = { ...st.lean };
+    sh.C += gauss() * 0.06; for (const m of ['F', 'V', 'K']) sh[m] *= 0.85;
+    if (rnd() < 0.07) { const m = minorPick(st.communities); sh[m] += 0.2 + rnd() * 0.1; }
+    sh = normShares(sh);
+    st.governor = { name: person(), party: plurality(sh), nextElection: ELECTION_MONTH(rnd() < 0.72 ? 2 : 4), trust: Math.round(45 + rnd() * 12) };
+    // legislature: seat share exaggerates vote share (winner's bonus)
+    let leg = {}; for (const k of PK) leg[k] = Math.pow(st.lean[k] * Math.exp(gauss() * 0.08), 2.2);
+    leg = normShares(leg);
+    const seats = largestRemainder(PK.map(k => leg[k]), 100);
+    st.legislature = { seats: Object.fromEntries(PK.map((k, i) => [k, seats[i]])), nextElection: ELECTION_MONTH(2) };
+    const top = plurality(st.legislature.seats);
+    st.legislature.control = st.legislature.seats[top] > 50 ? top : null;
+  }
+
+  /* ---- President: Electoral College ---- */
+  const presShares = (st, swing) => {
+    const sh = { ...st.lean };
+    for (const m of ['F', 'V', 'K']) sh[m] *= 0.45; // third parties squeezed in presidential races
+    sh.C += swing; sh.H -= swing;
+    return normShares(sh);
+  };
+  let swing = gauss() * 0.025, result;
+  const fedState = states[world.federal.inState];
+  function tally(sw) {
+    const ev = Object.fromEntries(PK.map(k => [k, 0])), pop = Object.fromEntries(PK.map(k => [k, 0]));
+    const byState = {};
+    for (const st of states) {
+      const sh = presShares(st, sw), w = plurality(sh);
+      ev[w] += st.ev; byState[st.id] = w;
+      for (const k of PK) pop[k] += sh[k] * st.pop;
+    }
+    const fsh = presShares(fedState, sw + 0.12); const fw = plurality(fsh); ev[fw] += 3; // the federal city is more urban than its host state
+    const tot = PK.reduce((a, k) => a + pop[k], 0); for (const k of PK) pop[k] /= tot;
+    return { ev, pop, byState, fed: fw };
+  }
+  result = tally(swing);
+  for (let it = 0; it < 60; it++) {
+    const lead = plurality(result.ev);
+    if (result.ev[lead] >= 270) break;
+    swing += (lead === 'H' ? -1 : 1) * 0.004;
+    result = tally(swing);
+  }
+  const winner = plurality(result.ev);
+  const runnerUp = PK.filter(k => k !== winner).reduce((b, k) => result.ev[k] > result.ev[b] ? k : b, winner === 'C' ? 'H' : 'C');
+  const president = { name: person(), party: winner, vp: person(), term: rnd() < 0.3 ? 2 : 1, took: 0, nextElection: ELECTION_MONTH(4),
+    lastElection: { ev: result.ev, pop: result.pop, byState: result.byState, fed: result.fed, loser: person(), loserParty: runnerUp } };
+  for (const st of states) st.presWinner = result.byState[st.id];
+
+  /* ---- Congressional totals and leadership ---- */
+  const count = list => { const o = Object.fromEntries(PK.map(k => [k, 0])); for (const m of list) o[m.party]++; return o; };
+  const houseCount = count(house), senateCount = count(senate);
+  const coalition = (counts, need) => {
+    const lead = plurality(counts);
+    if (counts[lead] >= need) return { lead, partners: [], size: counts[lead] };
+    const partners = PK.filter(k => k !== lead && k !== (lead === 'C' ? 'H' : 'C') && counts[k] > 0).sort((a, b) => issueDistance(lead, a) - issueDistance(lead, b));
+    let size = counts[lead]; const used = [];
+    for (const p of partners) { if (size >= need) break; size += counts[p]; used.push(p); }
+    return { lead, partners: used, size };
+  };
+  const houseMaj = coalition(houseCount, 218);
+  // in the Senate the Vice President breaks 50–50 ties
+  const senNeed = 51, senMaj = coalition(senateCount, senateCount[winner] === 50 ? 50 : senNeed);
+  const leaderFrom = (list, party) => { const c = list.filter(m => m.party === party); return c.length ? pick(c) : null; };
+  const minorityParty = (counts, lead) => PK.filter(k => k !== lead).reduce((b, k) => counts[k] > counts[b] ? k : b, lead === 'C' ? 'H' : 'C');
+  const houseMin = minorityParty(houseCount, houseMaj.lead), senMin = minorityParty(senateCount, senMaj.lead);
+  const leaders = {
+    speaker: leaderFrom(house, houseMaj.lead), houseMinority: leaderFrom(house, houseMin),
+    senateMajority: leaderFrom(senate, senMaj.lead), senateMinority: leaderFrom(senate, senMin),
+  };
+
+  /* ---- Supreme Court ---- */
+  const tilt = rnd() < 0.5 ? 'C' : 'H';
+  const court = [];
+  for (let j = 0; j < 9; j++) {
+    const party = j < 5 ? tilt : (tilt === 'C' ? 'H' : 'C');
+    const swingJustice = j === 4;
+    const lean = swingJustice ? (party === 'C' ? -0.15 : 0.15) : (party === 'C' ? -(0.35 + rnd() * 0.6) : (0.35 + rnd() * 0.6));
+    const age = 50 + Math.floor(rnd() * 32);
+    court.push({ name: person(), party, lean, age, appointed: -(Math.floor(rnd() * Math.min(28, age - 45)) + 1) * 12 });
+  }
+  court.sort((a, b) => a.appointed - b.appointed);
+  court[Math.floor(rnd() * 4)].chief = true;
+
+  /* ---- six gauges per state ---- */
+  for (const st of states) {
+    const c = k => (st.communities[k] || 0) / 100, e = k => st.economy[k] / 100, u = st.urban;
+    const n = () => gauss();
+    const wealth = 47 + (u - 0.6) * 38 + e('services') * 22 + e('energy') * 10 - e('farm') * 12 - c('delta') * 18 - c('timber') * 10 + n() * 6;
+    const health = 50 + (wealth - 50) * 0.55 - c('delta') * 22 - c('timber') * 14 - c('frontier') * 6 + c('campus') * 10 + n() * 5;
+    const education = 49 + (wealth - 50) * 0.5 + c('campus') * 40 - c('delta') * 12 - c('frontier') * 8 + n() * 5;
+    const safety = 62 - (u - 0.6) * 22 + (wealth - 50) * 0.3 - c('delta') * 10 + n() * 6;
+    const happiness = 52 + (wealth - 50) * 0.4 + (safety - 55) * 0.2 + n() * 6;
+    const lopsided = Math.abs(st.lean.C - st.lean.H);
+    const trust = 47 - lopsided * 18 - (st.legislature.control ? 0 : 3) + (health - 50) * 0.1 + n() * 6;
+    st.gauges = { happiness, wealth, health, education, safety, trust };
+    for (const g in st.gauges) st.gauges[g] = Math.round(clamp(st.gauges[g], 12, 92));
+  }
+
+  const parties = PARTIES.map(p => ({ key: p.key, trust: 50, house: houseCount[p.key], senate: senateCount[p.key], governors: states.filter(s => s.governor.party === p.key).length, legislatures: states.filter(s => s.legislature.control === p.key).length }));
+  return { month: 0, house, senate, houseCount, senateCount, houseMaj, senMaj, leaders, president, court, parties };
+}
+
+/* ---------- scores ---------- */
+function stateScore(st) {
+  let s = 0, w = 0;
+  for (const g of GAUGES) { const v = st.gauges[g.key], wt = v < 40 ? 2 : 1; s += v * wt; w += wt; }
+  return s / w;
+}
+function nationalWellbeing(states) {
+  let s = 0, w = 0;
+  for (const st of states) { const v = stateScore(st), wt = Math.pow((110 - v) / 50, 2); s += v * wt; w += wt; }
+  return s / w;
+}
+
+/* =====================================================================
    GEOMETRY: smoothed outlines from the cell grid
    ===================================================================== */
 function buildGeometry(world) {
@@ -991,18 +1262,19 @@ function buildRasters(world) {
 const MODES = [
   { key: 'regions', name: 'Regions' },
   { key: 'terrain', name: 'Terrain' },
-  { key: 'population', name: 'Population' },
-  { key: 'communities', name: 'Communities' },
-  { key: 'economy', name: 'Economy' },
+  { key: 'people', name: 'People', subs: [['population', 'Population'], ['communities', 'Communities'], ['economy', 'Economy']] },
+  { key: 'politics', name: 'Politics', subs: [['lean', 'Party lean'], ['governor', 'Governors'], ['legislature', 'Legislatures'], ['house', 'House seats'], ['president', 'Last presidential']] },
+  { key: 'wellbeing', name: 'Wellbeing', subs: [['score', 'State score'], ['happiness', 'Happiness'], ['wealth', 'Wealth'], ['health', 'Health'], ['education', 'Education'], ['safety', 'Safety'], ['trust', 'Trust']] },
   { key: 'seats', name: 'Votes' },
 ];
 const TABS = [
   { key: 'state', name: 'State' },
   { key: 'nation', name: 'Nation' },
+  { key: 'capitol', name: 'Capitol' },
   { key: 'list', name: 'States' },
   { key: 'game', name: 'Game' },
 ];
-const S = { world: null, geo: null, rasters: null, mode: 'regions', tab: 'nation', selected: -1, listSort: 'pop', chronicle: [], view: { z: 1, ox: 0, oy: 0 }, legendCollapsed: typeof window !== 'undefined' && window.matchMedia('(orientation: portrait)').matches, created: null };
+const S = { world: null, geo: null, rasters: null, mode: 'politics', sub: { people: 'population', politics: 'lean', wellbeing: 'score' }, tab: 'nation', selected: -1, listSort: 'pop', chronicle: [], view: { z: 1, ox: 0, oy: 0 }, legendCollapsed: typeof window !== 'undefined' && window.matchMedia('(orientation: portrait)').matches, created: null };
 const $ = id => document.getElementById(id);
 const fmtInt = n => n.toLocaleString('en-US');
 const fmtPop = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2) + 'M' : Math.round(n / 1000) + 'K';
@@ -1018,9 +1290,17 @@ function seqColor(t) { // light sand → deep teal-blue
   return mix(stops[i], stops[i + 1], t - i);
 }
 
+const effMode = () => { const m = MODES.find(m => m.key === S.mode); return m && m.subs ? S.sub[m.key] : S.mode; };
+const isGauge = k => GAUGES.some(g => g.key === k);
+function divColor(v) { // 20 = brick, 50 = sand, 80 = teal
+  const t = clamp((v - 20) / 60, 0, 1);
+  return t < 0.5 ? mix([176, 62, 48], [240, 226, 188], t * 2) : mix([240, 226, 188], [38, 120, 126], (t - 0.5) * 2);
+}
+function partyTint(k, strength) { return rgb(mix([248, 244, 236], hexToRgb(PARTY[k].color), clamp(strength, 0.25, 1))); }
+const NO_MAJ = '#bdb7ab';
 function stateFill(s) {
-  const w = S.world;
-  switch (S.mode) {
+  const w = S.world, m = effMode();
+  switch (m) {
     case 'regions': {
       const base = hexToRgb(w.regions[s.region].color);
       const v = s.shadeVariant || 0;
@@ -1039,7 +1319,18 @@ function stateFill(s) {
       const c = SECTORS.find(c => c.key === s.topSector);
       return rgb(mix([250, 246, 238], hexToRgb(c.color), clamp(0.3 + s.economy[c.key] / 100 * 1.2, 0.4, 1)));
     }
+    case 'lean': { const k = plurality(s.lean), so = PK.map(p => s.lean[p]).sort((a, b) => b - a); return partyTint(k, 0.3 + (so[0] - so[1]) * 3.5); }
+    case 'governor': return partyTint(s.governor.party, 0.85);
+    case 'president': return partyTint(s.presWinner, 0.8);
+    case 'legislature': { const c = s.legislature.control; return c ? partyTint(c, 0.4 + (s.legislature.seats[c] - 50) / 50 * 1.4) : NO_MAJ; }
+    case 'house': {
+      const k = plurality(s.delegation);
+      if (PK.filter(p => s.delegation[p] === s.delegation[k]).length > 1) return NO_MAJ;
+      return partyTint(k, 0.35 + (s.delegation[k] / s.seats - 0.5) * 1.3);
+    }
+    case 'score': return rgb(divColor(stateScore(s)));
   }
+  if (isGauge(m)) return rgb(divColor(s.gauges[m]));
   return '#ccc';
 }
 function assignShadeVariants(world) { // neighbours in the same region get different tints
@@ -1117,8 +1408,8 @@ function draw() {
   // selection
   if (S.selected >= 0) {
     const p = g.statePaths[S.selected];
-    ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 6 * px; ctx.stroke(p);
-    ctx.strokeStyle = '#b8572f'; ctx.lineWidth = 3 * px; ctx.stroke(p);
+    ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 7 * px; ctx.stroke(p);
+    ctx.strokeStyle = '#14171c'; ctx.lineWidth = 3.2 * px; ctx.stroke(p);
   }
 
   // markers + labels in screen space
@@ -1145,8 +1436,12 @@ function draw() {
     else if (S.selected === st.id) { text = st.code; sz = 12; }
     else continue;
     let sub = null;
-    if (S.mode === 'seats') sub = `${st.ev} EV`;
-    else if (S.mode === 'population') sub = fmtPop(st.pop);
+    const em = effMode();
+    if (em === 'seats') sub = `${st.ev} EV`;
+    else if (em === 'population') sub = fmtPop(st.pop);
+    else if (em === 'score') sub = String(Math.round(stateScore(st)));
+    else if (isGauge(em)) sub = String(st.gauges[em]);
+    else if (em === 'house' && room > 30) sub = PK.filter(k => st.delegation[k]).map(k => st.delegation[k] + k).join(' ');
     ctx.font = `600 ${sz}px -apple-system, Helvetica, Arial, sans-serif`;
     const yy = sub ? y - 6 : y;
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,253,248,0.9)'; ctx.strokeText(text, x, yy);
@@ -1241,7 +1536,7 @@ function zoomToState(sid) {
 
 /* ---------- panels ---------- */
 function renderHeader() {
-  $('country').textContent = S.world ? `${S.world.countryName} · seed ${S.world.seed}` : '';
+  $('country').textContent = S.world ? `${S.world.countryName} · ${monthLabel(S.world.pol.month)} · seed ${S.world.seed}` : '';
   $('modes').innerHTML = MODES.map(m => `<button class="small ${S.mode === m.key ? 'on' : ''}" data-mode="${m.key}">${m.name}</button>`).join('');
   $('tabs').innerHTML = TABS.map(t => `<button class="${S.tab === t.key ? 'on' : ''}" data-tab="${t.key}">${t.name}</button>`).join('');
 }
@@ -1249,20 +1544,39 @@ function bars(obj, defs) {
   return defs.filter(d => obj[d.key] > 0).sort((a, b) => obj[b.key] - obj[a.key]).map(d => `
     <div class="bar"><span class="lbl">${esc(d.name)}</span><span class="track"><span class="fill" style="display:block;width:${obj[d.key]}%;background:${d.color}"></span></span><span class="val">${obj[d.key]}%</span></div>`).join('');
 }
+function gaugeBars(g) {
+  return GAUGES.map(d => `<div class="bar"><span class="lbl">${d.name} <span class="note">· ${d.speed}</span></span><span class="track"><span class="fill" style="display:block;width:${g[d.key]}%;background:${rgb(divColor(g[d.key]))}"></span></span><span class="val">${Math.round(g[d.key])}</span></div>`).join('');
+}
+const partyChip = k => `<span class="pchip" style="background:${PARTY[k].color}">${PARTY[k].name}</span>`;
+function stacked(counts, total, opts = {}) { // counts by party → bar + key
+  const segs = PK.filter(k => counts[k] > 0).map(k => `<span style="width:${counts[k] / total * 100}%;background:${PARTY[k].color}"></span>`).join('');
+  const mark = opts.mark ? `<span class="mark" style="left:${opts.mark / total * 100}%"></span>` : '';
+  const key = PK.filter(k => counts[k] > 0).map(k => `<span><span class="dot" style="background:${PARTY[k].color}"></span>${PARTY[k].name} ${opts.pct ? Math.round(counts[k] * 100) + '%' : counts[k]}</span>`).join('');
+  return `<div class="stack">${segs}${mark}</div><div class="stackkey">${key}</div>`;
+}
+const courtLabel = l => l < -0.5 ? 'Broad' : l < -0.05 ? 'Leans broad' : l <= 0.05 ? 'Swing' : l <= 0.5 ? 'Leans restrained' : 'Restrained';
 function renderLegend() {
   const L = $('legend'), w = S.world; if (!w) return;
-  let title = '', rows = '';
+  const mm = MODES.find(m => m.key === S.mode), em = effMode();
+  let title = mm.name, rows = '';
   const row = (c, t) => `<div class="row"><span class="sw" style="background:${c}"></span>${esc(t)}</div>`;
-  switch (S.mode) {
-    case 'regions': title = 'Regions'; rows = w.regions.map(g => row(g.color, `${g.name} (${g.states.length})`)).join(''); break;
-    case 'terrain': title = 'Terrain'; rows = TERRAIN.filter((_, k) => k >= 2).map(t => row(rgb(t.color), t.name)).join('') + row('rgb(58,110,160)', 'Rivers'); break;
-    case 'population': title = 'Population'; rows = [[0.6e6, '0.6M'], [2e6, '2M'], [5e6, '5M'], [12e6, '12M'], [35e6, '35M']].map(([p, t]) => row(rgb(seqColor((Math.log(p) - Math.log(5e5)) / (Math.log(4e7) - Math.log(5e5)))), t)).join(''); break;
+  const partyRows = extra => PARTIES.map(p => row(p.color, `${p.name} (${p.key})`)).join('') + (extra ? row(NO_MAJ, extra) : '');
+  switch (em) {
+    case 'regions': rows = w.regions.map(g => row(g.color, `${g.name} (${g.states.length})`)).join(''); break;
+    case 'terrain': rows = TERRAIN.filter((_, k) => k >= 2).map(t => row(rgb(t.color), t.name)).join('') + row('rgb(58,110,160)', 'Rivers'); break;
+    case 'population': rows = [[0.6e6, '0.6M'], [2e6, '2M'], [5e6, '5M'], [12e6, '12M'], [35e6, '35M']].map(([p, t]) => row(rgb(seqColor((Math.log(p) - Math.log(5e5)) / (Math.log(4e7) - Math.log(5e5)))), t)).join(''); break;
     case 'seats': title = 'Electoral votes'; rows = [3, 6, 12, 25, 50].map(v => row(rgb(seqColor(Math.log(v / 3) / Math.log(20))), `${v} EV`)).join(''); break;
-    case 'communities': title = 'Largest community'; rows = COMMUNITIES.map(c => row(c.color, c.name)).join(''); break;
-    case 'economy': title = 'Largest sector'; rows = SECTORS.map(c => row(c.color, c.name)).join(''); break;
+    case 'communities': rows = COMMUNITIES.map(c => row(c.color, c.name)).join(''); break;
+    case 'economy': rows = SECTORS.map(c => row(c.color, c.name)).join(''); break;
+    case 'lean': rows = partyRows('Darker = bigger lead').replace(`background:${NO_MAJ}`, 'background:linear-gradient(90deg,#f8f4ec,#555)'); break;
+    case 'governor': case 'president': rows = partyRows(); break;
+    case 'legislature': case 'house': rows = partyRows('No majority'); break;
+    default: rows = [20, 35, 50, 65, 80].map(v => row(rgb(divColor(v)), String(v))).join('');
   }
-  rows += `<div class="row"><span class="sw" style="background:#fff;border-radius:50%"></span>State capital</div><div class="row"><span style="color:#b8572f;font-size:15px;width:14px;text-align:center">★</span>Federal City of ${esc(w.federal.name)}</div>`;
-  L.innerHTML = `<div class="title">${title} <span class="note">(tap to ${S.legendCollapsed ? 'show' : 'hide'})</span></div><div class="body">${rows}</div>`;
+  if (mm.subs) title = mm.subs.find(([k]) => k === em)[1];
+  rows += `<div class="row"><span class="sw" style="background:#fff;border-radius:50%"></span>Capital</div><div class="row"><span style="color:#b8572f;font-size:15px;width:14px;text-align:center">★</span>Federal City</div>`;
+  $('subbar').innerHTML = mm.subs ? mm.subs.map(([k, n]) => `<button class="small ${em === k ? 'on' : ''}" data-sub="${k}">${n}</button>`).join('') : '';
+  L.innerHTML = `<div class="title">${esc(title)} <span class="note">(tap to ${S.legendCollapsed ? 'show key' : 'hide key'})</span></div><div class="body">${rows}</div>`;
   L.classList.toggle('collapsed', S.legendCollapsed);
 }
 function terrainSummary(st) {
@@ -1272,13 +1586,16 @@ function terrainSummary(st) {
 }
 function renderPanel() {
   const P = $('panel'), w = S.world; if (!w) { P.innerHTML = ''; return; }
+  const pol = w.pol;
   if (S.tab === 'state') {
     const st = w.states[S.selected];
     if (!st) { P.innerHTML = `<div class="empty">Tap a state on the map, or pick one from the States list.</div>`; return; }
     const g = w.regions[st.region];
     const rankPop = w.states.slice().sort((a, b) => b.pop - a.pop).findIndex(s => s.id === st.id) + 1;
     const rankArea = w.states.slice().sort((a, b) => b.area - a.area).findIndex(s => s.id === st.id) + 1;
+    const rankScore = w.states.slice().sort((a, b) => stateScore(b) - stateScore(a)).findIndex(s => s.id === st.id) + 1;
     const fedHere = w.federal.inState === st.id;
+    const L = st.legislature;
     P.innerHTML = `
       <h2>${esc(st.name)} <span class="sub">(${st.code})</span></h2>
       <div class="sub"><span class="dot" style="background:${g.color}"></span>${esc(g.name)} · capital ${esc(st.capital)}</div>
@@ -1287,57 +1604,114 @@ function renderPanel() {
         <div class="stat"><b>${fmtInt(st.area)} mi²</b><span>Area · #${rankArea} of 50</span></div>
         <div class="stat"><b>${st.seats}</b><span>House seats</span></div>
         <div class="stat"><b>${st.ev}</b><span>Electoral votes</span></div>
-        <div class="stat"><b>${Math.round(st.density)}/mi²</b><span>Density</span></div>
-        <div class="stat"><b>${Math.round(st.urban * 100)}%</b><span>Urban</span></div>
       </div>
+      <h3>Wellbeing · score ${Math.round(stateScore(st))} <span style="text-transform:none;letter-spacing:0">(#${rankScore} of 50)</span></h3>
+      ${gaugeBars(st.gauges)}
+      <h3>Governor</h3>
+      <div class="kv"><b>${esc(st.governor.name)}</b> ${partyChip(st.governor.party)}</div>
+      <div class="note">Next election ${monthLabel(st.governor.nextElection)} · trust in you ${st.governor.trust}</div>
+      <h3>State legislature</h3>
+      ${stacked(L.seats, 100, { mark: 50 })}
+      <div class="note">${L.control ? `${PARTY[L.control].name} majority` : 'No party has a majority'} · next election ${monthLabel(L.nextElection)}</div>
+      <h3>In Congress</h3>
+      ${st.senators.map(sn => `<div class="kv">Senator <b>${esc(sn.name)}</b> ${partyChip(sn.party)} <span class="note">up ${monthLabel(sn.nextElection)}</span></div>`).join('')}
+      <div class="kv" style="margin-top:6px">House delegation (${st.seats} ${st.seats === 1 ? 'seat' : 'seats'})</div>
+      ${stacked(st.delegation, st.seats)}
+      <h3>How the state votes</h3>
+      ${stacked(st.lean, 1, { pct: true })}
+      <div class="note">Last presidential election: carried by the ${PARTY[st.presWinner].full}.</div>
       <h3>Land</h3>
       <div>${st.coastal ? 'Coastal state' : 'Inland state'}${st.lakeShore > 4 ? ' · lake shore' : ''}${st.majorRiver > 0 ? ' · on a major river' : ''}${fedHere ? ` · contains the Federal City of ${esc(w.federal.name)}` : ''}</div>
-      <div class="note" style="margin-top:4px">${terrainSummary(st)}</div>
+      <div class="note" style="margin-top:4px">${terrainSummary(st)} · ${Math.round(st.density)} people/mi² · ${Math.round(st.urban * 100)}% urban</div>
       <h3>Communities</h3>${bars(st.communities, COMMUNITIES)}
       <h3>Economy</h3>${bars(st.economy, SECTORS)}
       <h3>Neighbours</h3>
-      <div class="chips">${st.neighborList.map(o => w.states[o]).sort((a, b) => a.name.localeCompare(b.name)).map(n => `<span class="chip" data-sel="${n.id}">${esc(n.name)}</span>`).join('') || '<span class="note">None (island state)</span>'}</div>
-      <h3>Coming in the next stage</h3>
-      <div class="note">Governor, legislature, party support and the six gauges (Happiness, Wealth, Health, Education, Safety, Trust).</div>`;
+      <div class="chips">${st.neighborList.map(o => w.states[o]).sort((a, b) => a.name.localeCompare(b.name)).map(n => `<span class="chip" data-sel="${n.id}">${esc(n.name)}</span>`).join('') || '<span class="note">None (island state)</span>'}</div>`;
   } else if (S.tab === 'nation') {
     const pop = w.states.reduce((a, s) => a + s.pop, 0), area = w.states.reduce((a, s) => a + s.area, 0);
     const byPop = w.states.slice().sort((a, b) => b.pop - a.pop);
-    const coastal = w.states.filter(s => s.coastal).length;
+    const byScore = w.states.slice().sort((a, b) => stateScore(a) - stateScore(b));
+    const avg = {}; for (const g of GAUGES) avg[g.key] = w.states.reduce((a, s) => a + s.gauges[g.key], 0) / 50;
+    const above60 = w.states.filter(s => stateScore(s) > 60).length;
     P.innerHTML = `
       <h2>${esc(w.countryName)}</h2>
       <div class="sub">50 states · 7 regions · Federal City of ${esc(w.federal.name)}</div>
       <div class="stats">
+        <div class="stat"><b>${nationalWellbeing(w.states).toFixed(1)}</b><span>National Wellbeing (gap-weighted)</span></div>
+        <div class="stat"><b>${above60} / 50</b><span>States scoring above 60</span></div>
         <div class="stat"><b>${fmtPop(pop)}</b><span>Population</span></div>
         <div class="stat"><b>${(area / 1e6).toFixed(2)}M mi²</b><span>Land area</span></div>
-        <div class="stat"><b>435</b><span>House seats</span></div>
-        <div class="stat"><b>538</b><span>Electoral votes (270 to win)</span></div>
-        <div class="stat"><b>${coastal} / ${50 - coastal}</b><span>Coastal / inland states</span></div>
-        <div class="stat"><b>${byPop[0].seats} – ${byPop[49].seats}</b><span>House seats per state</span></div>
       </div>
+      <div class="note" style="margin-top:6px">Every state counts equally, and struggling states count more: a state at 30 weighs about 7 times as much as one at 80.</div>
+      <h3>Average gauges (all states equal)</h3>
+      ${gaugeBars(avg)}
+      <h3>Furthest behind</h3>
+      <table>${byScore.slice(0, 6).map(s => `<tr class="pick" data-sel="${s.id}"><td>${esc(s.name)}</td><td class="note">${esc(GAUGES.slice().sort((a, b) => s.gauges[a.key] - s.gauges[b.key]).slice(0, 2).map(g => `${g.name} ${s.gauges[g.key]}`).join(', '))}</td><td class="n"><b>${Math.round(stateScore(s))}</b></td></tr>`).join('')}</table>
       <h3>Regions</h3>
-      <table><tr><th>Region</th><th class="n">States</th><th class="n">Pop.</th><th class="n">EV</th></tr>
-      ${w.regions.map(g => `<tr><td><span class="dot" style="background:${g.color}"></span>${esc(g.name)}</td><td class="n">${g.states.length}</td><td class="n">${fmtPop(g.pop)}</td><td class="n">${g.states.reduce((a, id) => a + w.states[id].ev, 0)}</td></tr>`).join('')}
+      <table><tr><th>Region</th><th class="n">States</th><th class="n">Pop.</th><th class="n">Score</th></tr>
+      ${w.regions.map(g => `<tr><td><span class="dot" style="background:${g.color}"></span>${esc(g.name)}</td><td class="n">${g.states.length}</td><td class="n">${fmtPop(g.pop)}</td><td class="n">${Math.round(g.states.reduce((a, id) => a + stateScore(w.states[id]), 0) / g.states.length)}</td></tr>`).join('')}
       </table>
-      <div class="note" style="margin-top:4px">The Federal City's 3 electoral votes are counted separately: 535 from the states + 3 = 538.</div>
       <h3>Largest and smallest</h3>
       <table>${[...byPop.slice(0, 3), ...byPop.slice(-3)].map(s => `<tr class="pick" data-sel="${s.id}"><td>${esc(s.name)}</td><td class="n">${fmtPop(s.pop)}</td><td class="n">${s.seats} seats</td></tr>`).join('')}</table>
       <h3>Communities nationwide</h3>
       ${bars(nationalMix(w, 'communities', COMMUNITIES), COMMUNITIES)}
       <h3>Economy nationwide</h3>
       ${bars(nationalMix(w, 'economy', SECTORS), SECTORS)}`;
+  } else if (S.tab === 'capitol') {
+    const pr = pol.president, le = pr.lastElection, ld = pol.leaders;
+    const majText = (m, total) => m.partners.length ? `Coalition: ${[m.lead, ...m.partners].map(k => PARTY[k].name).join(' + ')} (${m.size} of ${total})` : `${PARTY[m.lead].name} majority (${m.size} of ${total})`;
+    const classes = [0, 1, 2].map(c => ({ c, n: pol.senate.filter(s => s.cls === c).length, when: ELECTION_MONTH(2 + c * 2) }));
+    const leanCount = pol.court.reduce((a, j) => a + (j.lean < 0 ? 1 : 0), 0);
+    const govUp = y => w.states.filter(s => s.governor.nextElection === ELECTION_MONTH(y)).length;
+    P.innerHTML = `
+      <h2>Federal government</h2>
+      <div class="sub">${monthLabel(pol.month)} · a new Congress and presidential term begin</div>
+      <h3>President</h3>
+      <div class="kv"><b>${esc(pr.name)}</b> ${partyChip(pr.party)}</div>
+      <div class="note">Vice President ${esc(pr.vp)} · ${pr.term === 1 ? 'first term' : 'second term (cannot run again)'} · next election ${monthLabel(pr.nextElection)}</div>
+      <div class="kv" style="margin-top:8px">Last election: Electoral College (270 to win)</div>
+      ${stacked(le.ev, 538, { mark: 270 })}
+      <div class="note">Defeated ${esc(le.loser)} (${PARTY[le.loserParty].name}). Popular vote: ${PK.filter(k => le.pop[k] > 0.005).map(k => `${PARTY[k].name} ${(le.pop[k] * 100).toFixed(1)}%`).join(', ')}.</div>
+      <h3>House of Representatives</h3>
+      ${stacked(pol.houseCount, 435, { mark: 218 })}
+      <div class="note">${majText(pol.houseMaj, 435)} · 218 needed</div>
+      <div class="kv">Speaker <b>${esc(ld.speaker.name)}</b> ${partyChip(ld.speaker.party)}</div>
+      <div class="kv">Minority leader <b>${esc(ld.houseMinority.name)}</b> ${partyChip(ld.houseMinority.party)}</div>
+      <h3>Senate</h3>
+      ${stacked(pol.senateCount, 100, { mark: 51 })}
+      <div class="note">${majText(pol.senMaj, 100)} · 60 votes to end a filibuster · Vice President breaks ties</div>
+      <div class="kv">Majority leader <b>${esc(ld.senateMajority.name)}</b> ${partyChip(ld.senateMajority.party)}</div>
+      <div class="kv">Minority leader <b>${esc(ld.senateMinority.name)}</b> ${partyChip(ld.senateMinority.party)}</div>
+      <div class="note">Seats up: ${classes.map(c => `Class ${['I', 'II', 'III'][c.c]} (${c.n}) in ${monthLabel(c.when)}`).join(' · ')}</div>
+      <h3>Supreme Court</h3>
+      <div class="note" style="margin-bottom:4px">${Math.max(leanCount, 9 - leanCount)}–${Math.min(leanCount, 9 - leanCount)} majority for a ${leanCount >= 5 ? 'broad' : 'restrained'} reading of federal power. "Broad" justices tend to uphold national programs and rights claims; "restrained" ones side with state power.</div>
+      <table><tr><th>Justice</th><th class="n">Age</th><th>Appointed by</th><th>Leaning</th></tr>
+      ${pol.court.map(j => `<tr><td>${esc(j.name)}${j.chief ? ' <span class="note">(Chief)</span>' : ''}</td><td class="n">${j.age}</td><td style="white-space:nowrap"><span class="dot" style="background:${PARTY[j.party].color}"></span>${PARTY[j.party].name}</td><td>${courtLabel(j.lean)}</td></tr>`).join('')}
+      </table>
+      <h3>Parties</h3>
+      ${PARTIES.map(p => { const q = pol.parties.find(x => x.key === p.key); return `<div class="party"><div><span class="dot" style="background:${p.color}"></span><b>${p.full}</b> <span class="note">(${p.key})</span></div><div class="note">${p.tagline}</div><div class="pnums">House ${q.house} · Senate ${q.senate} · Governors ${q.governors} · Legislatures ${q.legislatures} · Trust in you ${q.trust}</div></div>`; }).join('')}
+      <h3>Where the parties stand</h3>
+      ${ISSUES.map(i => `<div class="issue"><div class="iname">${i.name}</div><div class="itrack">${PARTIES.map((p, n) => `<span class="idot" style="left:${(p.pos[i.key] + 2) / 4 * 100}%;top:${3 + n * 3}px;background:${p.color}" title="${p.name}"></span>`).join('')}</div><div class="iends"><span>${i.lo}</span><span>${i.hi}</span></div></div>`).join('')}
+      <h3>Calendar</h3>
+      <table>
+        <tr><td>${monthLabel(8)}</td><td>Budget deadline (fiscal year starts in October)</td></tr>
+        <tr><td>${monthLabel(ELECTION_MONTH(2))}</td><td>Midterms: all 435 House seats, ${classes[0].n} Senate seats, ${govUp(2)} governors, all 50 legislatures</td></tr>
+        <tr><td>${monthLabel(ELECTION_MONTH(4))}</td><td>President, ${classes[1].n} Senate seats, ${govUp(4)} governors, the House again</td></tr>
+        <tr><td>${monthLabel(ELECTION_MONTH(10))}</td><td>First census: House seats re-apportioned</td></tr>
+      </table>`;
   } else if (S.tab === 'list') {
-    const sorts = { pop: ['Population', (a, b) => b.pop - a.pop], name: ['Name', (a, b) => a.name.localeCompare(b.name)], area: ['Area', (a, b) => b.area - a.area], region: ['Region', (a, b) => a.region - b.region || b.pop - a.pop] };
+    const sorts = { pop: ['Population', (a, b) => b.pop - a.pop], score: ['Score', (a, b) => stateScore(a) - stateScore(b)], name: ['Name', (a, b) => a.name.localeCompare(b.name)], region: ['Region', (a, b) => a.region - b.region || b.pop - a.pop] };
     const list = w.states.slice().sort(sorts[S.listSort][1]);
     P.innerHTML = `<div class="sortbar">${Object.entries(sorts).map(([k, [n]]) => `<button class="small ${S.listSort === k ? 'on' : ''}" data-sort="${k}">${n}</button>`).join('')}</div>
-      <table><tr><th>State</th><th class="n">Pop.</th><th class="n">Seats</th><th class="n">EV</th></tr>
-      ${list.map(s => `<tr class="pick ${S.selected === s.id ? 'sel' : ''}" data-sel="${s.id}"><td><span class="dot" style="background:${w.regions[s.region].color}"></span>${esc(s.name)} <span class="note">${s.code}</span></td><td class="n">${fmtPop(s.pop)}</td><td class="n">${s.seats}</td><td class="n">${s.ev}</td></tr>`).join('')}
+      <table><tr><th>State</th><th class="n">Pop.</th><th class="n">EV</th><th>Gov.</th><th class="n">Score</th></tr>
+      ${list.map(s => `<tr class="pick ${S.selected === s.id ? 'sel' : ''}" data-sel="${s.id}"><td><span class="dot" style="background:${w.regions[s.region].color}"></span>${esc(s.name)} <span class="note">${s.code}</span></td><td class="n">${fmtPop(s.pop)}</td><td class="n">${s.ev}</td><td><span class="dot" style="background:${PARTY[s.governor.party].color}"></span>${s.governor.party}</td><td class="n" style="color:${rgb(mix(divColor(stateScore(s)), [0, 0, 0], 0.35))};font-weight:600">${Math.round(stateScore(s))}</td></tr>`).join('')}
       </table>`;
   } else if (S.tab === 'game') {
     P.innerHTML = `
       <h3 style="margin-top:4px">New map</h3>
       <div class="row2"><input type="text" id="seedIn" placeholder="Seed (leave blank for random)" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
       <div class="row2"><button class="primary" id="newMap">Generate new continent</button></div>
-      <div class="note">The same seed always makes the same continent. Current seed: <b>${esc(w.seed)}</b></div>
+      <div class="note">The same seed always makes the same continent and the same starting politics. Current seed: <b>${esc(w.seed)}</b></div>
       <h3>Save</h3>
       <div class="row2"><button id="copySave">Copy full save</button><button id="showSave">Show save text</button></div>
       <div id="saveBox"></div>
@@ -1347,7 +1721,7 @@ function renderPanel() {
       <h3>Chronicle</h3>
       ${S.chronicle.length ? S.chronicle.slice().reverse().map(c => `<div class="chron"><div class="when">${esc(c.when)}</div>${esc(c.text)}</div>`).join('') : '<div class="note">Nothing yet.</div>'}
       <h3>About</h3>
-      <div class="note">Parties and Politics · build ${BUILD}. Stage 1 of 8: the generated map. Politics, the monthly turn and your role as Arbiter arrive in later stages.</div>`;
+      <div class="note">Parties and Politics · build ${BUILD}. Stage 2 of 8: the map, the people and the starting government. The monthly turn and your role as Arbiter arrive in later stages.</div>`;
   }
 }
 function nationalMix(w, field, defs) {
@@ -1364,17 +1738,22 @@ function selectState(sid, fromMap) {
 }
 
 /* ---------- save / load ---------- */
-function chronicle(text) { S.chronicle.push({ when: new Date().toISOString().slice(0, 16).replace('T', ' '), text }); }
+function chronicle(text) { S.chronicle.push({ when: monthLabel(S.world ? S.world.pol.month : 0), text }); }
 function saveObject() {
   const w = S.world;
   return {
     game: GAME, version: SAVE_VERSION, build: BUILD, seed: w.seed, created: S.created, savedAt: new Date().toISOString(),
-    stage: 'map', ui: { mode: S.mode, tab: S.tab, selected: S.selected },
+    stage: 'people', month: S.world.pol.month, ui: { mode: S.mode, sub: S.sub, tab: S.tab, selected: S.selected },
     chronicle: S.chronicle,
     summary: {
       country: w.countryName, federalCity: w.federal.name,
       regions: w.regions.map(g => ({ name: g.name, states: g.states.map(id => w.states[id].code) })),
-      states: w.states.map(s => ({ code: s.code, name: s.name, region: w.regions[s.region].name, capital: s.capital, pop: s.pop, areaSqMi: s.area, urbanPct: Math.round(s.urban * 100), coastal: s.coastal, seats: s.seats, ev: s.ev, economy: s.economy, communities: s.communities })),
+      nationalWellbeing: +nationalWellbeing(w.states).toFixed(2),
+      president: { name: w.pol.president.name, party: w.pol.president.party, ev: w.pol.president.lastElection.ev },
+      house: w.pol.houseCount, senate: w.pol.senateCount, court: w.pol.court.map(j => ({ name: j.name, age: j.age, party: j.party, lean: +j.lean.toFixed(2) })),
+      states: w.states.map(s => ({ code: s.code, name: s.name, region: w.regions[s.region].name, capital: s.capital, pop: s.pop, areaSqMi: s.area, urbanPct: Math.round(s.urban * 100), coastal: s.coastal, seats: s.seats, ev: s.ev,
+        score: +stateScore(s).toFixed(1), gauges: s.gauges, governor: s.governor.party, legislature: s.legislature.control || 'none', senators: s.senators.map(x => x.party).join(''), delegation: s.delegation,
+        lean: Object.fromEntries(PK.map(k => [k, +(s.lean[k] * 100).toFixed(1)])), economy: s.economy, communities: s.communities })),
     },
   };
 }
@@ -1391,7 +1770,13 @@ function loadSave(obj) {
   if (obj.version > SAVE_VERSION) throw new Error('This save comes from a newer version of the game.');
   S.chronicle = obj.chronicle || []; S.created = obj.created || null;
   newWorld(obj.seed, false);
-  if (obj.ui) { S.mode = obj.ui.mode || S.mode; S.tab = obj.ui.tab || S.tab; S.selected = obj.ui.selected ?? -1; }
+  if (obj.stage === 'map') politicsChronicle(); // save from stage 1: add the new starting-government entries
+  if (obj.ui) {
+    const old = { population: 'people', communities: 'people', economy: 'people' };
+    if (old[obj.ui.mode]) { S.mode = 'people'; S.sub.people = obj.ui.mode; } else if (MODES.some(m => m.key === obj.ui.mode)) S.mode = obj.ui.mode;
+    if (obj.ui.sub) Object.assign(S.sub, obj.ui.sub);
+    S.tab = TABS.some(t => t.key === obj.ui.tab) ? obj.ui.tab : S.tab; S.selected = obj.ui.selected ?? -1;
+  }
   renderAll();
 }
 
@@ -1400,6 +1785,7 @@ function randomSeed() { const words = ['amber','birch','cedar','delta','ember','
 function newWorld(seed, record = true) {
   const t0 = performance.now();
   S.world = generateWorld(seed);
+  S.world.pol = generatePolitics(S.world);
   S.geo = buildGeometry(S.world);
   S.rasters = buildRasters(S.world);
   assignShadeVariants(S.world);
@@ -1408,17 +1794,27 @@ function newWorld(seed, record = true) {
   if (record) {
     S.created = new Date().toISOString();
     S.chronicle = [];
-    chronicle(`A new continent is drawn (seed ${seed}): the ${S.world.countryName}, 50 states in 7 regions, with ${fmtPop(S.world.states.reduce((a, s) => a + s.pop, 0))} people. The Federal City of ${S.world.federal.name} is its capital.`);
+    const w = S.world;
+    chronicle(`A new continent is drawn (seed ${seed}): the ${w.countryName}, 50 states in 7 regions, with ${fmtPop(w.states.reduce((a, s) => a + s.pop, 0))} people. The Federal City of ${w.federal.name} is its capital.`);
+    politicsChronicle();
   }
   console.log('world generated in', Math.round(performance.now() - t0), 'ms');
+}
+function politicsChronicle() {
+    const w = S.world, pol = w.pol, pr = pol.president;
+    chronicle(`${pr.name} of the ${PARTY[pr.party].full} is sworn in as President after winning ${pr.lastElection.ev[pr.party]} electoral votes${pr.term === 2 ? ', beginning a second term' : ''}.`);
+    const hm = pol.houseMaj;
+    chronicle(`The new Congress convenes. House: ${PK.filter(k => pol.houseCount[k]).map(k => `${PARTY[k].name} ${pol.houseCount[k]}`).join(', ')}; ${pol.leaders.speaker.name} (${PARTY[pol.leaders.speaker.party].name}) is elected Speaker${hm.partners.length ? ' with coalition support' : ''}. Senate: ${PK.filter(k => pol.senateCount[k]).map(k => `${PARTY[k].name} ${pol.senateCount[k]}`).join(', ')}.`);
+    chronicle(`You take up the role of Arbiter, trusted for now by all five parties. National Wellbeing stands at ${nationalWellbeing(w.states).toFixed(1)}; ${w.states.filter(s => stateScore(s) > 60).length} of 50 states score above 60.`);
 }
 function renderAll() { renderHeader(); renderLegend(); renderPanel(); clampView(); draw(); autosave(); }
 function boot() {
   setupInput();
   document.addEventListener('click', async e => {
-    const t = e.target.closest('[data-mode],[data-tab],[data-sel],[data-sort],#newMap,#copySave,#showSave,#loadBtn,#legend');
+    const t = e.target.closest('[data-mode],[data-sub],[data-tab],[data-sel],[data-sort],#newMap,#copySave,#showSave,#loadBtn,#legend');
     if (!t) return;
     if (t.dataset.mode) { S.mode = t.dataset.mode; renderHeader(); renderLegend(); draw(); autosave(); }
+    else if (t.dataset.sub) { S.sub[S.mode] = t.dataset.sub; renderLegend(); draw(); autosave(); }
     else if (t.dataset.tab) { S.tab = t.dataset.tab; renderHeader(); renderPanel(); autosave(); }
     else if (t.dataset.sel) selectState(+t.dataset.sel, false);
     else if (t.dataset.sort) { S.listSort = t.dataset.sort; renderPanel(); }

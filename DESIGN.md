@@ -1,6 +1,6 @@
 # Parties and Politics — Design Document
 
-Draft 1 · 12 December 2026 · for review
+Draft 2 · 12 December 2026 · stages 1–2 built
 
 Parties and Politics is an endless, month-by-month domestic strategy game: you steer a
 fictional 50-state republic toward a country where every region and community can thrive.
@@ -65,7 +65,8 @@ or shared.
 - Population, density and urban share; House seats follow from population.
 - Economy mix: farming, industry, energy and mining, services and finance, tourism.
 - A community mix (shares adding to 100%) drawn from the eight communities below.
-- *(Stage 2)* Governor (party, trust in you), legislature control, and the six gauges.
+- Governor (party, next election, trust in you), legislature seats and control, two senators,
+  a House delegation, statewide party support, and the six gauges.
 
 ### Communities
 
@@ -89,6 +90,33 @@ community mix rather than being assigned directly.
 ---
 
 ## 3. Political system
+
+### The starting government (stage 2 — built)
+
+The game begins the month after a simulated general election, generated from the seed:
+
+- **Votes**: each community has a typical party split; a state's vote is its community mix,
+  plus a regional tilt and a state tilt. The national vote is centred between the two big
+  parties, then given a small random national mood.
+- **House**: each state's seats are split into districts from most rural to most urban, each
+  with its own community mix; about 1 in 4 districts has a strong local minor-party candidate.
+  Plurality wins.
+- **Senate**: each state's two seats sit in different classes (33/34/33 seats), up in
+  November of Years 2, 4 and 6. Minor parties are squeezed in statewide races.
+- **President**: the Electoral College is tallied state by state (minor parties squeezed hardest);
+  the result always produces a 270+ winner. The President may be in a first or second term.
+- **Governors**: about 72% are up in November of Year 2, the rest in Year 4. **Legislatures**:
+  seat shares exaggerate the vote (winner's bonus); all are up in Year 2.
+- **Leadership**: if no party has a majority, the largest party forms a coalition with the
+  nearest minor parties by issue positions. The Speaker, minority leaders and Senate leaders are
+  drawn from the right parties.
+- **Supreme Court**: 9 justices with ages, appointing party and a leaning from "broad" (upholds
+  national programs and rights claims) to "restrained" (sides with state power); one is a swing
+  justice and one is Chief.
+- **Gauges** start from each state's wealth, urban share, economy and communities (for example,
+  Delta Parishes and Timber and Mine Hills states start lower on health; campus-heavy states
+  higher on education; lopsided one-party states lower on trust). Starting national Wellbeing is
+  typically 47–50, with about 5 of 50 states above 60.
 
 The simulation follows the real US Constitution and the main Senate rules. The game starts in
 January of Year 1 with a newly elected President and Congress taking office.
@@ -139,18 +167,34 @@ representation). An independent commission, which you can broker, does the oppos
 
 ## 4. Parties and issues
 
-Five fictional parties compete. Their names and platforms are fixed and the same in every game. The Commonwealth and Homestead parties start dominant (about
-80% of seats between them); the three smaller parties can grow or fade with events.
+Five fictional parties compete. Their names and platforms are fixed and the same in every game.
+The Commonwealth and Homestead parties start dominant. Because seats are won by plurality, the
+two of them usually hold about 95% of House seats; the three smaller parties start with a
+handful of House seats (mostly Forge), the odd senator or governor, and larger shares of the
+vote. They matter most when a chamber is close and they hold the balance. They can grow or
+fade with events.
 
-| Party | Start strength | Platform in one line | Strongest communities |
+| Party (letter) | Start strength | Platform in one line | Strongest communities |
 | --- | --- | --- | --- |
-| Commonwealth Party | Dominant | Public investment, universal health coverage, civil rights | Harbor Cities, Campus Corridors, Delta Parishes |
-| Homestead Party | Dominant | Low taxes, local control, public safety, energy production | Heartland Farms, Frontier Range, Sunbelt Suburbs |
-| Forge Party | Minor, regional | Protect industry and jobs, worker health care, trade limits | Mill Towns, Timber and Mine Hills |
-| Verdant Party | Minor | Climate action, conservation, clean energy, transit | Campus Corridors, Harbor Cities |
-| Concord Party | Minor | Balanced budgets, clean government, election reform | Sunbelt Suburbs, Campus Corridors |
+| Commonwealth Party (C) | Dominant | Public investment, universal health coverage, civil rights | Harbor Cities, Campus Corridors, Delta Parishes |
+| Homestead Party (H) | Dominant | Low taxes, local control, public safety, energy production | Heartland Farms, Frontier Range, Sunbelt Suburbs |
+| Forge Party (F) | Minor, regional | Protect industry and jobs, worker health care, trade limits | Mill Towns, Timber and Mine Hills |
+| Verdant Party (V) | Minor | Climate action, conservation, clean energy, transit | Campus Corridors, Harbor Cities |
+| Concord Party (K) | Minor | Balanced budgets, clean government, election reform | Sunbelt Suburbs, Campus Corridors |
 
-Each party has a position from −2 to +2 on every issue, a leader in each chamber, a
+Starting positions on each issue, from −2 to +2:
+
+| Issue (−2 ↔ +2) | C | H | F | V | K |
+| --- | --- | --- | --- | --- | --- |
+| Economy (markets first ↔ public investment) | +1.5 | −1.5 | +2 | +1 | −0.5 |
+| Healthcare (private choice ↔ public coverage) | +2 | −1.5 | +1 | +1.5 | 0 |
+| Education (local control ↔ national funding) | +1.5 | −1.5 | 0 | +1 | +0.5 |
+| Security (prevention ↔ enforcement) | −0.5 | +1.5 | +1 | −1 | 0 |
+| Environment (growth first ↔ strong protection) | +1.5 | −1.5 | −1 | +2 | +0.5 |
+| Rights (local norms ↔ federal protections) | +2 | −1 | −0.5 | +1.5 | +0.5 |
+| Taxes (lower taxes ↔ fund programs) | +1 | −2 | 0 | +1 | −1 |
+
+Each party has a position on every issue, a leader in each chamber, a
 discipline level (how often members vote with leadership), and a separate trust meter with
 you. Minor parties can hold the balance in a close chamber.
 
@@ -311,11 +355,12 @@ A typical month takes 1–2 minutes; a full presidential term about an hour.
 
 Each stage is playable on GitHub Pages before the next begins.
 
-1. **Map of 50 states** *(this build)*: seeded continent, terrain, rivers, 50 states, 7
+1. **Map of 50 states** *(built)*: seeded continent, terrain, rivers, 50 states, 7
    regions, names, population, economy and communities; tap a state to see its profile; map
    modes; House seats and electoral votes per state; new map and seed entry; copy/load save.
-2. **People and parties**: party support by community, governors, legislatures, the starting
-   Congress, President and Court; the six gauges with starting values.
+2. **People and parties** *(built)*: party support by community, governors, legislatures, the
+   starting Congress, President and Court; the six gauges with starting values; Politics and
+   Wellbeing map views; Capitol tab.
 3. **Turn engine**: monthly loop, gauges at their speeds, events, Wellbeing and score,
    chronicle.
 4. **Lawmaking**: bills, committees, votes, filibuster, veto and override, annual budget,
