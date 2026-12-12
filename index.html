@@ -39,7 +39,7 @@
   #legend.collapsed .body { display: none; }
   #side { width: 380px; flex: none; display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line); min-height: 0; }
   .tabs { display: flex; border-bottom: 1px solid var(--line); }
-  .tabs button { flex: 1; border: 0; border-radius: 0; background: transparent; border-bottom: 3px solid transparent; font-weight: 600; color: var(--muted); padding: 0 4px; }
+  .tabs button { flex: 1; border: 0; border-radius: 0; background: transparent; border-bottom: 3px solid transparent; font-weight: 600; color: var(--muted); padding: 0 2px; font-size: 14px; }
   .tabs button.on { color: var(--accent); border-bottom-color: var(--accent); background: transparent; }
   #panel { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px 14px 30px; }
   h2 { font-size: 20px; margin: 2px 0 2px; }
@@ -88,6 +88,20 @@
   .itrack { position: relative; height: 22px; border-bottom: 1px solid var(--line); margin: 2px 7px 0; }
   .idot { position: absolute; width: 12px; height: 12px; border-radius: 50%; margin-left: -6px; border: 1.5px solid #fff; }
   .iends { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); }
+  #turnbar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: #f8f4ea; }
+  #turnbar .when { flex: 1; min-width: 0; }
+  #turnbar .when b { font-size: 15px; white-space: nowrap; }
+  #turnbar .when .note { white-space: nowrap; }
+  #turnbar button.primary { font-weight: 700; }
+  #turnbar button:disabled { opacity: .5; }
+  .news { display: flex; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .news .ic { width: 22px; flex: none; text-align: center; }
+  .news.bad { }
+  .news.good .tx { color: #1f5f4a; }
+  .trend { font-size: 12px; font-weight: 700; width: 14px; display: inline-block; text-align: center; }
+  .bar .track { position: relative; }
+  .bar .tick { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #23262b; opacity: .55; }
+  .chart { width: 100%; height: auto; display: block; margin: 4px 0; }
   #toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); background: #23262b; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 10; }
   #toast.show { opacity: .95; }
   #busy { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; color: #fff; font-size: 18px; background: rgba(20,40,60,.55); }
@@ -119,6 +133,7 @@
       <div id="busy">Drawing a new continent…</div>
     </div>
     <div id="side">
+      <div id="turnbar"></div>
       <div class="tabs" id="tabs"></div>
       <div id="panel"></div>
     </div>
@@ -131,7 +146,7 @@
    Parties and Politics — stage 1: the generated map of 50 states
    Everything is seeded: the same seed always gives the same continent.
    ===================================================================== */
-const GAME = 'parties-and-politics', SAVE_VERSION = 1, BUILD = '0.2.0 (people and politics)';
+const GAME = 'parties-and-politics', SAVE_VERSION = 2, BUILD = '0.3.0 (monthly turns)';
 const W = 240, H = 150, N = W * H;
 const SAVE_KEY = 'pnp_save_v1';
 
@@ -217,6 +232,14 @@ function largestRemainder(weights, total) {
 }
 
 /* ---------- names ---------- */
+const WORLD_CITIES = [
+  'Lisbon','Porto','Seville','Valencia','Barcelona','Bilbao','Marseille','Lyon','Bordeaux','Geneva','Zurich','Milan','Turin','Naples','Florence','Venice','Vienna','Prague','Krakow','Warsaw','Budapest','Bucharest','Sofia','Athens','Thessaloniki','Dublin','Edinburgh','Glasgow','Cardiff','Manchester','Amsterdam','Rotterdam','Antwerp','Hamburg','Munich','Leipzig','Cologne','Copenhagen','Oslo','Bergen','Stockholm','Gothenburg','Helsinki','Tallinn','Riga','Vilnius','Reykjavik','Tbilisi','Kyiv','Odesa',
+  'Lagos','Accra','Dakar','Abidjan','Nairobi','Mombasa','Kampala','Kigali','Addis Ababa','Dar es Salaam','Zanzibar','Lusaka','Harare','Maputo','Luanda','Kinshasa','Durban','Cape Town','Windhoek','Gaborone','Casablanca','Marrakesh','Tunis','Cairo','Alexandria','Khartoum',
+  'Istanbul','Ankara','Izmir','Beirut','Amman','Muscat','Doha','Dubai','Isfahan','Tabriz','Baku','Yerevan',
+  'Mumbai','Kolkata','Chennai','Bengaluru','Hyderabad','Jaipur','Lahore','Karachi','Dhaka','Kathmandu','Colombo','Yangon','Bangkok','Chiang Mai','Hanoi','Da Nang','Manila','Cebu','Jakarta','Surabaya','Penang','Shanghai','Chengdu','Wuhan','Guangzhou','Harbin','Kunming','Seoul','Busan','Osaka','Kyoto','Sapporo','Nagoya','Fukuoka','Taipei','Ulaanbaatar','Almaty','Samarkand','Tashkent',
+  'Sydney','Melbourne','Brisbane','Perth','Adelaide','Hobart','Auckland','Wellington','Christchurch','Suva',
+  'Toronto','Montreal','Vancouver','Quebec','Halifax','Calgary','Winnipeg','Havana','Kingston','Santo Domingo','Oaxaca','Guadalajara','Monterrey','Merida','Bogota','Medellin','Cartagena','Quito','Lima','Cusco','La Paz','Santiago','Valparaiso','Buenos Aires','Cordoba','Mendoza','Montevideo','Asuncion','Sao Paulo','Salvador','Recife','Manaus','Belem','Caracas',
+];
 const REAL_STATES = ['alabama','alaska','arizona','arkansas','california','colorado','connecticut','delaware','florida','georgia','hawaii','idaho','illinois','indiana','iowa','kansas','kentucky','louisiana','maine','maryland','massachusetts','michigan','minnesota','mississippi','missouri','montana','nebraska','nevada','new hampshire','new jersey','new mexico','new york','north carolina','north dakota','ohio','oklahoma','oregon','pennsylvania','rhode island','south carolina','south dakota','tennessee','texas','utah','vermont','virginia','washington','west virginia','wisconsin','wyoming','columbia','dakota','carolina','america','canada','mexico','puerto rico','guam'];
 const BLOCK = ['nig','fag','cum','tit','sex','rape','anus','cock','dick','slut','whor','porn','shit','piss','fuk','fuck','kike','spic','coon','jap','homo','nazi','hell','damn','arse','ass','poo','turd'];
 const FLAVORS = {
@@ -688,13 +711,20 @@ function generateWorld(seedStr) {
     if (!COUNTRIES.includes(nm.toLowerCase()) && nameOk(nm, usedNames)) { countryName = 'United States of ' + nm; usedNames.add(nm.toLowerCase()); break; }
   }
   countryName = countryName || 'United States of Avelonia';
+  // States are named after cities from around the world. The invented names are still drawn
+  // (and discarded) so the random stream, and with it everything else about a seed, is unchanged.
+  const cityRnd = mulberry32(hashStr(String(seedStr) + '|cities'));
+  const cityPool = WORLD_CITIES.slice();
+  for (let i = cityPool.length - 1; i > 0; i--) { const j = Math.floor(cityRnd() * (i + 1)); [cityPool[i], cityPool[j]] = [cityPool[j], cityPool[i]]; }
   for (const s of states) {
     const fl = rnd() < 0.78 ? regions[s.region].flavor : flavorKeys[Math.floor(rnd() * 4)];
-    let nm = makeName(rnd, fl, usedNames);
-    if (rnd() < 0.07) nm = 'New ' + nm;
+    makeName(rnd, fl, usedNames); rnd();
+    const nm = cityPool[s.id];
     s.name = nm; s.flavor = fl;
-    const letters = nm.replace(/^New /, 'N').toUpperCase().replace(/[^A-Z]/g, '');
+    const words = nm.toUpperCase().replace(/[^A-Z ]/g, '').split(' ').filter(Boolean);
+    const letters = words.join('');
     let code = null;
+    if (words.length > 1 && !usedCodes.has(words[0][0] + words[1][0])) code = words[0][0] + words[1][0];
     for (let k = 1; k < letters.length && !code; k++) { const c = letters[0] + letters[k]; if (!usedCodes.has(c)) code = c; }
     for (let k = 0; !code; k++) { const c = letters[0] + String.fromCharCode(65 + k); if (!usedCodes.has(c)) code = c; }
     usedCodes.add(code); s.code = code;
@@ -1063,6 +1093,192 @@ function nationalWellbeing(states) {
 }
 
 /* =====================================================================
+   TURN ENGINE (stage 3): one turn = one month
+   Gauges move toward targets at their own speeds; the economy cycles;
+   seeded events strike states; Wellbeing adds to the score every month.
+   ===================================================================== */
+class Rng { // mulberry32 with a saveable state
+  constructor(s) { this.s = s >>> 0; }
+  next() { let a = this.s = (this.s + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+  gauss() { let u = 0, v = 0; while (!u) u = this.next(); while (!v) v = this.next(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  pick(a) { return a[Math.floor(this.next() * a.length)]; }
+}
+// months for half of the gap to a gauge's target to close
+const HALF_LIFE = { happiness: 4, safety: 4, trust: 6, wealth: 10, health: 40, education: 40 };
+const RATE = Object.fromEntries(Object.entries(HALF_LIFE).map(([k, h]) => [k, 1 - Math.pow(0.5, 1 / h)]));
+const NOISE = { happiness: 0.5, safety: 0.45, trust: 0.35, wealth: 0.25, health: 0.08, education: 0.08 };
+const HOLD_MONTH = ELECTION_MONTH(2) - 1; // stage 3 stops before the first elections (stage 5)
+const STORM_NAMES = ['Adele','Bruno','Celia','Dmitri','Esme','Faisal','Greta','Hugo','Ilse','Jomo','Kira','Luis','Mira','Nils','Olga','Pavel','Rhea','Soren','Tamsin','Umar','Vida','Wes'];
+
+const pct = (st, k) => (st.economy[k] || 0) / 100, cshare = (st, k) => (st.communities[k] || 0) / 100;
+const terrShare = (st, ...ks) => ks.reduce((a, k) => a + st.terr[k], 0) / st.cells;
+// p = chance per eligible state per month; eff = shift to gauge targets at full strength
+const EVENTS = [
+  { key: 'storm', icon: '🌀', good: false, months: [5, 6, 7, 8, 9, 10], dur: 6, p: st => st.coastal && st.temp > 0.48 ? 0.011 : 0, spread: 'coast',
+    eff: { safety: -14, wealth: -6, happiness: -8, health: -2 }, text: (n, e) => `Hurricane ${e.storm} makes landfall in ${n}. Homes, roads and power lines are damaged.` },
+  { key: 'flood', icon: '🌊', good: false, months: [2, 3, 4, 5], dur: 4, p: st => (st.majorRiver > 0 || st.riverCells / st.cells > 0.07) ? 0.008 : 0, spread: 'near',
+    eff: { safety: -9, wealth: -4, happiness: -5 }, text: n => `Spring floods overtop river levees in ${n}.` },
+  { key: 'drought', icon: '☀️', good: false, months: [5, 6, 7], dur: 9, p: st => (pct(st, 'farm') > 0.18 || terrShare(st, T.DRY, T.DESERT) > 0.3) ? 0.006 : 0, spread: 'near',
+    eff: st => ({ wealth: -(2 + pct(st, 'farm') * 14), happiness: -4 }), text: n => `Drought settles over ${n}; crops wither and wells run low.` },
+  { key: 'wildfire', icon: '🔥', good: false, months: [6, 7, 8, 9], dur: 4, p: st => (terrShare(st, T.FOREST, T.DRY, T.HILLS, T.MOUNTAIN) > 0.45 && st.cx < W * 0.55) ? 0.007 : 0,
+    eff: { safety: -8, health: -3, happiness: -4, wealth: -3 }, text: n => `Wildfires burn across ${n}; smoke closes schools and highways.` },
+  { key: 'winter', icon: '❄️', good: false, months: [0, 1, 11], dur: 2, p: st => st.temp < 0.42 ? 0.008 : 0,
+    eff: { safety: -6, happiness: -3, wealth: -2 }, text: n => `An ice storm paralyses ${n} for days.` },
+  { key: 'quake', icon: '⚠️', good: false, dur: 10, p: st => terrShare(st, T.MOUNTAIN, T.PEAK, T.HILLS) > 0.2 && st.cx < W * 0.5 ? 0.0009 : 0,
+    eff: { safety: -16, wealth: -9, happiness: -8, health: -2 }, text: n => `A major earthquake shakes ${n}.` },
+  { key: 'closure', icon: '🏭', good: false, dur: 14, p: st => pct(st, 'industry') >= 0.14 ? 0.004 : 0,
+    eff: { wealth: -5, happiness: -6, trust: -3 }, text: n => `A major plant closes in ${n}; thousands of jobs are lost.` },
+  { key: 'strike', icon: '✊', good: false, dur: 3, p: st => pct(st, 'industry') >= 0.14 ? 0.003 : 0,
+    eff: { wealth: -3, trust: -4, happiness: -2 }, text: n => `Workers walk out across ${n} in a bitter strike.` },
+  { key: 'protest', icon: '📣', good: false, dur: 3, p: st => st.g.trust < 38 ? 0.02 * (38 - st.g.trust) / 8 : 0,
+    eff: { trust: -5, safety: -5 }, text: n => `Angry protests spread through ${n}, fed by distrust of government.` },
+  { key: 'scandal', icon: '📰', good: false, dur: 8, p: () => 0.0018,
+    eff: { trust: -7 }, text: (n, e, st) => `Governor ${st.governor.name} of ${n} faces a corruption inquiry.` },
+  { key: 'outbreak', icon: '🦠', good: false, dur: 5, p: st => st.g.health < 45 ? 0.004 : 0,
+    eff: { health: -3, happiness: -3 }, text: n => `A disease outbreak strains clinics in ${n}.` },
+  { key: 'crime', icon: '🚨', good: false, dur: 6, p: st => st.urban > 0.7 ? 0.004 : 0,
+    eff: { safety: -9, happiness: -3, trust: -2 }, text: n => `A wave of violent crime hits the cities of ${n}.` },
+  { key: 'clinics', icon: '🏥', good: false, dur: 30, p: st => st.g.health < 48 && st.urban < 0.55 ? 0.003 : 0,
+    eff: { health: -4, happiness: -1 }, text: n => `Rural hospitals in ${n} close their doors, leaving long drives for care.` },
+  { key: 'teachers', icon: '🏫', good: false, dur: 30, p: st => st.g.education < 46 ? 0.003 : 0,
+    eff: { education: -3 }, text: n => `A teacher shortage leaves classrooms in ${n} without staff.` },
+  { key: 'investment', icon: '🏗️', good: true, dur: 18, p: st => (pct(st, 'industry') + pct(st, 'services')) > 0.4 ? 0.004 : 0.002,
+    eff: { wealth: 5, happiness: 3 }, text: n => `A large new factory and logistics hub open in ${n}.` },
+  { key: 'energyboom', icon: '⛽', good: true, dur: 18, p: (st, G) => pct(st, 'energy') >= 0.2 && G.econ.energy > 0.6 ? 0.012 : 0,
+    eff: { wealth: 6, happiness: 2, safety: -1 }, text: n => `High energy prices set off a drilling and mining boom in ${n}.` },
+  { key: 'techboom', icon: '💡', good: true, dur: 24, p: st => cshare(st, 'campus') >= 0.1 || pct(st, 'services') >= 0.35 ? 0.003 : 0,
+    eff: { wealth: 5, education: 2, happiness: 2 }, text: n => `Research labs and start-ups cluster in ${n}.` },
+  { key: 'harvest', icon: '🌾', good: true, months: [8, 9], dur: 8, p: (st, G) => pct(st, 'farm') >= 0.2 && G.econ.farm > 0.3 ? 0.03 : 0,
+    eff: { wealth: 4, happiness: 2 }, text: n => `A record harvest and strong prices lift farm towns in ${n}.` },
+  { key: 'tourism', icon: '🏖️', good: true, dur: 12, p: st => pct(st, 'tourism') >= 0.12 ? 0.003 : 0,
+    eff: { wealth: 3, happiness: 2 }, text: n => `Visitors flock to ${n} in a record tourist season.` },
+];
+const EVENT = Object.fromEntries(EVENTS.map(e => [e.key, e]));
+const eventStrength = (ev, month) => { const age = month - ev.start; if (age < 0 || age >= ev.dur) return 0; const full = Math.max(1, ev.dur / 3); return age < full ? 1 : 1 - (age - full) / (ev.dur - full); };
+
+function initEngine(world) {
+  for (const st of world.states) { st.base = { ...st.gauges }; st.g = { ...st.gauges }; st.target = { ...st.gauges }; st.hist = [+stateScore(st).toFixed(1)]; }
+  const wb = nationalWellbeing(world.states);
+  return {
+    month: 0, rng: hashStr(world.seed + '|engine'),
+    econ: { cycle: 0, energy: 0, farm: 0, polar: 0.3 },
+    approval: 54, score: 0, events: [], milestones: {}, streaks: { all60: 0, trust65: 0 },
+    history: [{ m: 0, wb: +wb.toFixed(2), min: +Math.min(...world.states.map(stateScore)).toFixed(1), approval: 54, cycle: 0 }],
+    lastNews: [],
+  };
+}
+function avgGauge(states, k, src = 'g') { return states.reduce((a, s) => a + s[src][k], 0) / states.length; }
+function syncDisplayGauges(st) { for (const g of GAUGES) st.gauges[g.key] = Math.round(st.g[g.key] * 10) / 10; }
+
+function advanceMonth(world, G) {
+  if (G.month >= HOLD_MONTH) return null;
+  const R = new Rng(G.rng), states = world.states, news = [];
+  const m = ++G.month, cal = m % 12;
+  world.pol.month = m;
+
+  /* economy and national mood */
+  const E = G.econ;
+  E.cycle = clamp(0.9 * E.cycle + R.gauss() * 0.32, -4, 3);
+  if (R.next() < 0.006 && E.cycle > -1) { E.cycle -= 2.6; news.push({ kind: 'nation', good: false, text: 'Markets tumble and layoffs spread: economists say a recession has begun.' }); }
+  else if (R.next() < 0.006 && E.cycle < 1) { E.cycle += 1.6; news.push({ kind: 'nation', good: true, text: 'Hiring surges nationwide as the economy picks up speed.' }); }
+  const prevEnergy = E.energy;
+  E.energy = clamp(0.94 * E.energy + R.gauss() * 0.22, -2.5, 2.5);
+  if (R.next() < 0.008) { const up = R.next() < 0.55; E.energy += up ? 1.4 : -1.2; news.push({ kind: 'nation', good: !up, text: up ? 'Energy prices spike after supply disruptions overseas.' : 'Energy prices collapse on a global glut.' }); }
+  E.farm = clamp(0.93 * E.farm + R.gauss() * 0.22, -2.5, 2.5);
+  const divided = world.pol.houseMaj.lead !== world.pol.president.party || world.pol.senMaj.lead !== world.pol.president.party;
+  E.polar = clamp(E.polar * 0.985 + R.gauss() * 0.07 + (divided ? 0.012 : 0.004), -1.5, 2.5);
+
+  /* events: spawn */
+  const live = ev => m - ev.start < ev.dur;
+  G.events = G.events.filter(live);
+  const struck = new Set();
+  for (const st of states) {
+    for (const def of EVENTS) {
+      if (def.months && !def.months.includes(cal)) continue;
+      if (G.events.some(e => e.type === def.key && e.states.includes(st.id))) continue;
+      const p = def.p(st, G);
+      if (!p || R.next() >= p || struck.has(st.id)) continue;
+      const ids = [st.id];
+      if (def.spread) {
+        const nb = st.neighborList.filter(o => def.spread === 'near' || states[o].coastal);
+        for (const o of nb) if (R.next() < 0.35 && ids.length < 3) ids.push(o);
+      }
+      const ev = { type: def.key, states: ids, start: m, dur: def.dur, storm: def.key === 'storm' ? R.pick(STORM_NAMES) : undefined };
+      G.events.push(ev); ids.forEach(i => struck.add(i));
+      const names = ids.map(i => states[i].name), nameText = names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+      news.push({ kind: 'event', type: def.key, good: def.good, states: ids, text: def.text(nameText, ev, st) });
+    }
+  }
+
+  /* gauges move toward targets */
+  const eff = new Map(states.map(s => [s.id, { happiness: 0, wealth: 0, health: 0, education: 0, safety: 0, trust: 0 }]));
+  for (const ev of G.events) {
+    const k = eventStrength(ev, m); if (!k) continue;
+    const def = EVENT[ev.type];
+    for (const sid of ev.states) {
+      const e = typeof def.eff === 'function' ? def.eff(states[sid]) : def.eff, acc = eff.get(sid);
+      for (const g in e) acc[g] += e[g] * k * (sid === ev.states[0] ? 1 : 0.6);
+    }
+  }
+  for (const st of states) {
+    const b = st.base, g = st.g, ev = eff.get(st.id);
+    const sens = pct(st, 'industry') * 1.3 + pct(st, 'energy') * 0.9 + pct(st, 'services') * 1.0 + pct(st, 'tourism') * 1.4 + pct(st, 'farm') * 0.5;
+    const t = st.target;
+    t.wealth = b.wealth + E.cycle * 2.4 * sens + E.energy * 6 * (pct(st, 'energy') - 0.12) + E.farm * 6 * (pct(st, 'farm') - 0.1) + ev.wealth;
+    t.safety = b.safety + ev.safety - Math.max(0, -E.cycle) * 0.8;
+    t.happiness = b.happiness + (g.wealth - b.wealth) * 0.5 + (g.safety - b.safety) * 0.25 + E.cycle * 0.7 + ev.happiness;
+    t.health = b.health + (g.wealth - b.wealth) * 0.25 + ev.health;
+    t.education = b.education + (g.wealth - b.wealth) * 0.2 + ev.education;
+    t.trust = b.trust + (g.happiness - b.happiness) * 0.3 - (E.polar - 0.3) * 3 + ev.trust;
+    for (const k of Object.keys(RATE)) {
+      t[k] = clamp(t[k], 3, 97);
+      g[k] = clamp(g[k] + (t[k] - g[k]) * RATE[k] + R.gauss() * NOISE[k], 1, 99);
+    }
+    syncDisplayGauges(st);
+    st.hist.push(+stateScore(st).toFixed(1)); if (st.hist.length > 25) st.hist.shift();
+  }
+
+  /* President's approval */
+  const happyGap = avgGauge(states, 'happiness') - avgGauge(states, 'happiness', 'base');
+  const approvalT = 47 + happyGap * 1.4 + E.cycle * 2.5 + 8 * Math.pow(0.88, m) - (E.polar - 0.3) * 2;
+  G.approval = clamp(G.approval + (approvalT - G.approval) * 0.3 + R.gauss() * 1.0, 15, 85);
+
+  /* score, history, milestones */
+  const wb = nationalWellbeing(states), scores = states.map(stateScore), min = Math.min(...scores);
+  G.score += wb;
+  G.history.push({ m, wb: +wb.toFixed(2), min: +min.toFixed(1), approval: +G.approval.toFixed(1), cycle: +E.cycle.toFixed(2) });
+  const award = (key, name, bonus, text) => { if (G.milestones[key]) return; G.milestones[key] = m; G.score += bonus; news.push({ kind: 'milestone', good: true, text: `Milestone: ${name} (+${fmtInt(bonus)}). ${text}` }); };
+  if (min > 50) award('floor', 'Floor raised', 1000, 'Every state now scores above 50.');
+  if (states.every(s => s.g.health > 60)) award('health', 'Healthy republic', 2000, 'Health is above 60 in every state.');
+  if (states.every(s => s.g.education > 60)) award('education', 'Learning nation', 2000, 'Education is above 60 in every state.');
+  G.streaks.all60 = min > 60 ? G.streaks.all60 + 1 : 0;
+  if (G.streaks.all60 >= 48) award('all60', 'No one left behind', 5000, 'Every state has scored above 60 for a full presidential term.');
+  G.streaks.trust65 = avgGauge(states, 'trust') > 65 ? G.streaks.trust65 + 1 : 0;
+  if (G.streaks.trust65 >= 24) award('trust', 'Trust restored', 2000, 'National trust has stayed above 65 for two years.');
+  if (cal === 0) {
+    const prev = G.history[G.history.length - 13];
+    if (prev) news.push({ kind: 'review', good: wb >= prev.wb, text: `Year ${Math.floor(m / 12)} in review: National Wellbeing ${prev.wb.toFixed(1)} → ${wb.toFixed(1)}; lowest state ${prev.min.toFixed(0)} → ${min.toFixed(0)}; President's approval ${Math.round(G.approval)}%.` });
+  }
+  if (m === 8) news.push({ kind: 'nation', good: true, text: 'The budget deadline passes; for now Congress keeps the government funded at last year’s levels (lawmaking arrives in a later build).' });
+  if (m === HOLD_MONTH) news.push({ kind: 'nation', good: true, text: 'The midterm campaign reaches its final weeks. (This build stops here: elections arrive in stage 5.)' });
+
+  G.rng = R.s;
+  G.lastNews = news;
+  return news;
+}
+
+function engineSave(world, G) {
+  return { ...G, rng: G.rng >>> 0, events: G.events, states: world.states.map(s => ({ g: { ...s.g }, hist: s.hist })) };
+}
+function engineLoad(world, saved) {
+  const G = initEngine(world);
+  Object.assign(G, { month: saved.month, rng: saved.rng >>> 0, econ: saved.econ, approval: saved.approval, score: saved.score, events: saved.events || [], milestones: saved.milestones || {}, streaks: saved.streaks || G.streaks, history: saved.history || G.history, lastNews: saved.lastNews || [], lastSpan: saved.lastSpan || 1 });
+  saved.states.forEach((ss, i) => { const st = world.states[i]; st.g = { ...ss.g }; st.hist = ss.hist || []; syncDisplayGauges(st); });
+  world.pol.month = G.month;
+  return G;
+}
+
+/* =====================================================================
    GEOMETRY: smoothed outlines from the cell grid
    ===================================================================== */
 function buildGeometry(world) {
@@ -1264,17 +1480,18 @@ const MODES = [
   { key: 'terrain', name: 'Terrain' },
   { key: 'people', name: 'People', subs: [['population', 'Population'], ['communities', 'Communities'], ['economy', 'Economy']] },
   { key: 'politics', name: 'Politics', subs: [['lean', 'Party lean'], ['governor', 'Governors'], ['legislature', 'Legislatures'], ['house', 'House seats'], ['president', 'Last presidential']] },
-  { key: 'wellbeing', name: 'Wellbeing', subs: [['score', 'State score'], ['happiness', 'Happiness'], ['wealth', 'Wealth'], ['health', 'Health'], ['education', 'Education'], ['safety', 'Safety'], ['trust', 'Trust']] },
+  { key: 'wellbeing', name: 'Wellbeing', subs: [['score', 'State score'], ['happiness', 'Happiness'], ['wealth', 'Wealth'], ['health', 'Health'], ['education', 'Education'], ['safety', 'Safety'], ['trust', 'Trust'], ['change', '12-month change']] },
   { key: 'seats', name: 'Votes' },
 ];
 const TABS = [
+  { key: 'month', name: 'Briefing' },
   { key: 'state', name: 'State' },
   { key: 'nation', name: 'Nation' },
   { key: 'capitol', name: 'Capitol' },
   { key: 'list', name: 'States' },
   { key: 'game', name: 'Game' },
 ];
-const S = { world: null, geo: null, rasters: null, mode: 'politics', sub: { people: 'population', politics: 'lean', wellbeing: 'score' }, tab: 'nation', selected: -1, listSort: 'pop', chronicle: [], view: { z: 1, ox: 0, oy: 0 }, legendCollapsed: typeof window !== 'undefined' && window.matchMedia('(orientation: portrait)').matches, created: null };
+const S = { world: null, game: null, geo: null, rasters: null, mode: 'wellbeing', sub: { people: 'population', politics: 'lean', wellbeing: 'score' }, tab: 'month', selected: -1, listSort: 'pop', chronicle: [], view: { z: 1, ox: 0, oy: 0 }, legendCollapsed: typeof window !== 'undefined' && window.matchMedia('(orientation: portrait)').matches, created: null };
 const $ = id => document.getElementById(id);
 const fmtInt = n => n.toLocaleString('en-US');
 const fmtPop = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2) + 'M' : Math.round(n / 1000) + 'K';
@@ -1298,6 +1515,8 @@ function divColor(v) { // 20 = brick, 50 = sand, 80 = teal
 }
 function partyTint(k, strength) { return rgb(mix([248, 244, 236], hexToRgb(PARTY[k].color), clamp(strength, 0.25, 1))); }
 const NO_MAJ = '#bdb7ab';
+function scoreChange(st, months = 12) { const h = st.hist || []; if (h.length < 2) return 0; return h[h.length - 1] - h[Math.max(0, h.length - 1 - months)]; }
+const signed = (v, d = 1) => { const r = Math.abs(v).toFixed(d); return (+r === 0 ? '±' : v > 0 ? '+' : '−') + r; };
 function stateFill(s) {
   const w = S.world, m = effMode();
   switch (m) {
@@ -1329,6 +1548,7 @@ function stateFill(s) {
       return partyTint(k, 0.35 + (s.delegation[k] / s.seats - 0.5) * 1.3);
     }
     case 'score': return rgb(divColor(stateScore(s)));
+    case 'change': return rgb(divColor(50 + scoreChange(s) * 5));
   }
   if (isGauge(m)) return rgb(divColor(s.gauges[m]));
   return '#ccc';
@@ -1440,13 +1660,26 @@ function draw() {
     if (em === 'seats') sub = `${st.ev} EV`;
     else if (em === 'population') sub = fmtPop(st.pop);
     else if (em === 'score') sub = String(Math.round(stateScore(st)));
-    else if (isGauge(em)) sub = String(st.gauges[em]);
+    else if (em === 'change') sub = signed(scoreChange(st));
+    else if (isGauge(em)) sub = String(Math.round(st.gauges[em]));
     else if (em === 'house' && room > 30) sub = PK.filter(k => st.delegation[k]).map(k => st.delegation[k] + k).join(' ');
     ctx.font = `600 ${sz}px -apple-system, Helvetica, Arial, sans-serif`;
     const yy = sub ? y - 6 : y;
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,253,248,0.9)'; ctx.strokeText(text, x, yy);
     ctx.fillStyle = '#1f2328'; ctx.fillText(text, x, yy);
     if (sub) { ctx.font = `500 11px -apple-system, Helvetica, Arial, sans-serif`; ctx.strokeText(sub, x, y + 7); ctx.fillStyle = '#333'; ctx.fillText(sub, x, y + 7); }
+  }
+  if (S.game) { // icons for events still in force
+    ctx.font = '15px -apple-system, "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+    const shown = new Set();
+    for (const ev of S.game.events.slice().reverse()) {
+      if (!eventStrength(ev, S.game.month)) continue;
+      for (const sid of ev.states) {
+        if (shown.has(sid)) continue; shown.add(sid);
+        const st = w.states[sid], [x, y] = toScr(st.lx, st.ly);
+        ctx.fillText(EVENT[ev.type].icon, x + 16, y - 12);
+      }
+    }
   }
   function star(x, y, R, r) {
     ctx.beginPath();
@@ -1544,8 +1777,44 @@ function bars(obj, defs) {
   return defs.filter(d => obj[d.key] > 0).sort((a, b) => obj[b.key] - obj[a.key]).map(d => `
     <div class="bar"><span class="lbl">${esc(d.name)}</span><span class="track"><span class="fill" style="display:block;width:${obj[d.key]}%;background:${d.color}"></span></span><span class="val">${obj[d.key]}%</span></div>`).join('');
 }
-function gaugeBars(g) {
-  return GAUGES.map(d => `<div class="bar"><span class="lbl">${d.name} <span class="note">· ${d.speed}</span></span><span class="track"><span class="fill" style="display:block;width:${g[d.key]}%;background:${rgb(divColor(g[d.key]))}"></span></span><span class="val">${Math.round(g[d.key])}</span></div>`).join('');
+function gaugeBars(g, target) {
+  return GAUGES.map(d => {
+    const v = g[d.key], t = target ? target[d.key] : null, diff = t == null ? 0 : t - v;
+    const arrow = Math.abs(diff) < 1.5 ? '' : diff > 0 ? '<span class="trend" style="color:#26787e">↑</span>' : '<span class="trend" style="color:#b03e30">↓</span>';
+    return `<div class="bar"><span class="lbl">${d.name} <span class="note">· ${d.speed}</span></span><span class="track"><span class="fill" style="display:block;width:${v}%;background:${rgb(divColor(v))}"></span>${t != null ? `<span class="tick" style="left:${clamp(t, 0, 100)}%"></span>` : ''}</span><span class="val">${arrow}${Math.round(v)}</span></div>`;
+  }).join('');
+}
+const econLabel = c => c > 1.2 ? 'Booming' : c > 0.35 ? 'Growing' : c > -0.35 ? 'Steady' : c > -1.3 ? 'Slowing' : 'In recession';
+function lineChart(series, opts = {}) { // series: [{values, color, label}], x = month index
+  const Wd = 340, Ht = 150, L = 30, Rt = 98, Tp = 10, Bt = 22;
+  const all = series.flatMap(s => s.values).filter(v => v != null);
+  let lo = Math.floor((Math.min(...all) - 1) / 5) * 5, hi = Math.ceil((Math.max(...all) + 1) / 5) * 5; if (hi - lo < 10) hi = lo + 10;
+  const n = Math.max(2, series[0].values.length), X = i => L + i / (n - 1) * (Wd - L - Rt), Y = v => Tp + (hi - v) / (hi - lo) * (Ht - Tp - Bt);
+  const ticks = []; for (let v = lo; v <= hi; v += (hi - lo) > 20 ? 10 : 5) ticks.push(v);
+  const years = []; for (let mth = 0; mth < n; mth += 12) years.push(mth);
+  let svg = `<svg class="chart" viewBox="0 0 ${Wd} ${Ht}" role="img" aria-label="${esc(opts.label || 'chart')}">`;
+  for (const v of ticks) svg += `<line x1="${L}" x2="${Wd - Rt}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e4ddcf"/><text x="${L - 5}" y="${Y(v) + 4}" font-size="10.5" text-anchor="end" fill="#6b6f76">${v}</text>`;
+  for (const mth of years) svg += `<text x="${X(mth)}" y="${Ht - 6}" font-size="10.5" text-anchor="middle" fill="#6b6f76">Y${mth / 12 + 1}</text>`;
+  for (const sr of series) {
+    const pts = sr.values.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+    const last = sr.values[sr.values.length - 1];
+    svg += sr.values.length > 1 ? `<polyline points="${pts}" fill="none" stroke="${sr.color}" stroke-width="2" stroke-linejoin="round"/>` : `<circle cx="${X(0)}" cy="${Y(last)}" r="3" fill="${sr.color}"/>`;
+    svg += `<text x="${X(sr.values.length - 1) + 6}" y="${Y(last) + 4}" font-size="11" font-weight="600" fill="${sr.color}">${esc(sr.label)} ${last.toFixed(1)}</text>`;
+  }
+  return svg + '</svg>';
+}
+function renderTurnbar() {
+  const G = S.game; if (!G) return;
+  const wb = G.history[G.history.length - 1].wb, prev = G.history.length > 1 ? G.history[G.history.length - 2].wb : wb;
+  const hold = G.month >= HOLD_MONTH;
+  $('turnbar').innerHTML = `<div class="when"><b>${monthLabel(G.month)}</b><div class="note">Score ${fmtInt(Math.round(G.score))} · WB ${wb.toFixed(1)} ${signed(wb - prev)}</div></div>
+    <button class="small" id="next6" ${hold ? 'disabled' : ''}>+6 mo</button>
+    <button class="primary" id="nextMonth" ${hold ? 'disabled' : ''}>${hold ? 'Paused' : 'Next month ▸'}</button>`;
+}
+const newsIcon = n => n.kind === 'event' ? EVENT[n.type].icon : n.kind === 'milestone' ? '🏅' : n.kind === 'review' ? '📊' : '🏛️';
+function newsRow(n) {
+  const sel = n.states ? ` data-sel="${n.states[0]}"` : '';
+  return `<div class="news ${n.good ? 'good' : 'bad'}${n.states ? ' pick' : ''}"${sel}><span class="ic">${newsIcon(n)}</span><span class="tx">${esc(n.text)}</span></div>`;
 }
 const partyChip = k => `<span class="pchip" style="background:${PARTY[k].color}">${PARTY[k].name}</span>`;
 function stacked(counts, total, opts = {}) { // counts by party → bar + key
@@ -1571,6 +1840,7 @@ function renderLegend() {
     case 'lean': rows = partyRows('Darker = bigger lead').replace(`background:${NO_MAJ}`, 'background:linear-gradient(90deg,#f8f4ec,#555)'); break;
     case 'governor': case 'president': rows = partyRows(); break;
     case 'legislature': case 'house': rows = partyRows('No majority'); break;
+    case 'change': rows = [-6, -3, 0, 3, 6].map(v => row(rgb(divColor(50 + v * 5)), signed(v, 0))).join(''); break;
     default: rows = [20, 35, 50, 65, 80].map(v => row(rgb(divColor(v)), String(v))).join('');
   }
   if (mm.subs) title = mm.subs.find(([k]) => k === em)[1];
@@ -1605,8 +1875,10 @@ function renderPanel() {
         <div class="stat"><b>${st.seats}</b><span>House seats</span></div>
         <div class="stat"><b>${st.ev}</b><span>Electoral votes</span></div>
       </div>
-      <h3>Wellbeing · score ${Math.round(stateScore(st))} <span style="text-transform:none;letter-spacing:0">(#${rankScore} of 50)</span></h3>
-      ${gaugeBars(st.gauges)}
+      <h3>Wellbeing · score ${Math.round(stateScore(st))} <span style="text-transform:none;letter-spacing:0">(#${rankScore} of 50 · ${signed(scoreChange(st))} in 12 months)</span></h3>
+      ${gaugeBars(st.gauges, st.target)}
+      <div class="note">The dark tick marks where each gauge is heading; fast gauges get there in months, slow ones take years.</div>
+      ${(() => { const evs = S.game.events.filter(e => e.states.includes(st.id) && eventStrength(e, S.game.month) > 0); return evs.length ? `<h3>Happening here</h3>${evs.map(e => `<div class="news ${EVENT[e.type].good ? 'good' : 'bad'}"><span class="ic">${EVENT[e.type].icon}</span><span class="tx">${esc(EVENT[e.type].text(st.name, e, w.states[e.states[0]]))} <span class="note">· since ${monthLabel(e.start)}, ${EVENT[e.type].good ? 'boost fades over' : 'recovery takes'} ${e.dur - (S.game.month - e.start)} more months</span></span></div>`).join('')}` : ''; })()}
       <h3>Governor</h3>
       <div class="kv"><b>${esc(st.governor.name)}</b> ${partyChip(st.governor.party)}</div>
       <div class="note">Next election ${monthLabel(st.governor.nextElection)} · trust in you ${st.governor.trust}</div>
@@ -1627,6 +1899,28 @@ function renderPanel() {
       <h3>Economy</h3>${bars(st.economy, SECTORS)}
       <h3>Neighbours</h3>
       <div class="chips">${st.neighborList.map(o => w.states[o]).sort((a, b) => a.name.localeCompare(b.name)).map(n => `<span class="chip" data-sel="${n.id}">${esc(n.name)}</span>`).join('') || '<span class="note">None (island state)</span>'}</div>`;
+  } else if (S.tab === 'month') {
+    const G = S.game, h = G.history, cur = h[h.length - 1], prev = h.length > 1 ? h[h.length - 2] : cur;
+    const ongoing = G.events.filter(e => e.start < G.month && eventStrength(e, G.month) > 0).sort((a, b) => b.start - a.start);
+    const watch = w.states.slice().sort((a, b) => stateScore(a) - stateScore(b)).slice(0, 5);
+    const ahead = [[8, 'Budget deadline (fiscal year starts in October)'], [ELECTION_MONTH(2), 'Midterm elections'], [ELECTION_MONTH(4), 'Presidential election']].filter(([mm]) => mm >= G.month);
+    P.innerHTML = `
+      <h2>${monthLabel(G.month)}</h2>
+      <div class="stats">
+        <div class="stat"><b>${cur.wb.toFixed(1)} <span class="note">${signed(cur.wb - prev.wb)}</span></b><span>National Wellbeing</span></div>
+        <div class="stat"><b>${fmtInt(Math.round(G.score))}</b><span>Score (Wellbeing added each month)</span></div>
+        <div class="stat"><b>${econLabel(G.econ.cycle)}</b><span>Economy</span></div>
+        <div class="stat"><b>${Math.round(G.approval)}%</b><span>President's approval</span></div>
+      </div>
+      <h3>${G.month === 0 ? 'Your first briefing' : (G.lastSpan > 1 ? `The last ${G.lastSpan} months` : 'This month')}</h3>
+      ${G.month === 0 ? `<div class="note">The new government has just taken office. Press <b>Next month</b> to let a month pass; storms, strikes, booms and the economy will move each state's six gauges. Your own actions as Arbiter (talks, compromises, appeals and mediation) arrive in a later build — for now, watch where the country is fragile.</div>`
+        : (G.lastNews.length ? G.lastNews.map(newsRow).join('') : '<div class="note">A quiet month.</div>')}
+      ${ongoing.length ? `<h3>Still in effect</h3>${ongoing.map(e => { const names = e.states.map(i => w.states[i].name).join(', '); return `<div class="news pick ${EVENT[e.type].good ? 'good' : 'bad'}" data-sel="${e.states[0]}"><span class="ic">${EVENT[e.type].icon}</span><span class="tx">${esc(names)} <span class="note">· since ${monthLabel(e.start)}</span></span></div>`; }).join('')}` : ''}
+      <h3>Watch list: lowest scores</h3>
+      <table>${watch.map(s => `<tr class="pick" data-sel="${s.id}"><td>${esc(s.name)}</td><td class="note">${esc(GAUGES.slice().sort((a, b) => s.g[a.key] - s.g[b.key]).slice(0, 2).map(g => `${g.name} ${Math.round(s.g[g.key])}`).join(', '))}</td><td class="n"><b>${Math.round(stateScore(s))}</b> <span class="note">${signed(scoreChange(s))}</span></td></tr>`).join('')}</table>
+      <h3>Ahead</h3>
+      <table>${ahead.map(([mm, t]) => `<tr><td>${monthLabel(mm)}</td><td>${t}</td><td class="n note">${mm - G.month === 0 ? 'now' : `in ${mm - G.month} mo`}</td></tr>`).join('')}</table>
+      ${G.month >= HOLD_MONTH ? '<div class="note" style="margin-top:10px">This build pauses here, just before the midterms. Elections are built in stage 5; lawmaking (stage 4) comes first.</div>' : ''}`;
   } else if (S.tab === 'nation') {
     const pop = w.states.reduce((a, s) => a + s.pop, 0), area = w.states.reduce((a, s) => a + s.area, 0);
     const byPop = w.states.slice().sort((a, b) => b.pop - a.pop);
@@ -1643,10 +1937,16 @@ function renderPanel() {
         <div class="stat"><b>${(area / 1e6).toFixed(2)}M mi²</b><span>Land area</span></div>
       </div>
       <div class="note" style="margin-top:6px">Every state counts equally, and struggling states count more: a state at 30 weighs about 7 times as much as one at 80.</div>
+      <h3>Over time</h3>
+      ${lineChart([{ values: S.game.history.map(h => h.wb), color: '#2f5d8a', label: 'Wellbeing' }, { values: S.game.history.map(h => h.min), color: '#b03e30', label: 'Lowest' }], { label: 'National Wellbeing and lowest state score by month' })}
+      <div class="stats">
+        <div class="stat"><b>${econLabel(S.game.econ.cycle)}</b><span>Economy</span></div>
+        <div class="stat"><b>${Math.round(S.game.approval)}%</b><span>President's approval</span></div>
+      </div>
       <h3>Average gauges (all states equal)</h3>
       ${gaugeBars(avg)}
       <h3>Furthest behind</h3>
-      <table>${byScore.slice(0, 6).map(s => `<tr class="pick" data-sel="${s.id}"><td>${esc(s.name)}</td><td class="note">${esc(GAUGES.slice().sort((a, b) => s.gauges[a.key] - s.gauges[b.key]).slice(0, 2).map(g => `${g.name} ${s.gauges[g.key]}`).join(', '))}</td><td class="n"><b>${Math.round(stateScore(s))}</b></td></tr>`).join('')}</table>
+      <table>${byScore.slice(0, 6).map(s => `<tr class="pick" data-sel="${s.id}"><td>${esc(s.name)}</td><td class="note">${esc(GAUGES.slice().sort((a, b) => s.gauges[a.key] - s.gauges[b.key]).slice(0, 2).map(g => `${g.name} ${Math.round(s.gauges[g.key])}`).join(', '))}</td><td class="n"><b>${Math.round(stateScore(s))}</b></td></tr>`).join('')}</table>
       <h3>Regions</h3>
       <table><tr><th>Region</th><th class="n">States</th><th class="n">Pop.</th><th class="n">Score</th></tr>
       ${w.regions.map(g => `<tr><td><span class="dot" style="background:${g.color}"></span>${esc(g.name)}</td><td class="n">${g.states.length}</td><td class="n">${fmtPop(g.pop)}</td><td class="n">${Math.round(g.states.reduce((a, id) => a + stateScore(w.states[id]), 0) / g.states.length)}</td></tr>`).join('')}
@@ -1665,10 +1965,10 @@ function renderPanel() {
     const govUp = y => w.states.filter(s => s.governor.nextElection === ELECTION_MONTH(y)).length;
     P.innerHTML = `
       <h2>Federal government</h2>
-      <div class="sub">${monthLabel(pol.month)} · a new Congress and presidential term begin</div>
+      <div class="sub">${monthLabel(pol.month)}${pol.month === 0 ? ' · a new Congress and presidential term begin' : ''}</div>
       <h3>President</h3>
       <div class="kv"><b>${esc(pr.name)}</b> ${partyChip(pr.party)}</div>
-      <div class="note">Vice President ${esc(pr.vp)} · ${pr.term === 1 ? 'first term' : 'second term (cannot run again)'} · next election ${monthLabel(pr.nextElection)}</div>
+      <div class="note">Vice President ${esc(pr.vp)} · ${pr.term === 1 ? 'first term' : 'second term (cannot run again)'} · next election ${monthLabel(pr.nextElection)} · approval ${Math.round(S.game.approval)}%</div>
       <div class="kv" style="margin-top:8px">Last election: Electoral College (270 to win)</div>
       ${stacked(le.ev, 538, { mark: 270 })}
       <div class="note">Defeated ${esc(le.loser)} (${PARTY[le.loserParty].name}). Popular vote: ${PK.filter(k => le.pop[k] > 0.005).map(k => `${PARTY[k].name} ${(le.pop[k] * 100).toFixed(1)}%`).join(', ')}.</div>
@@ -1711,7 +2011,7 @@ function renderPanel() {
       <h3 style="margin-top:4px">New map</h3>
       <div class="row2"><input type="text" id="seedIn" placeholder="Seed (leave blank for random)" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
       <div class="row2"><button class="primary" id="newMap">Generate new continent</button></div>
-      <div class="note">The same seed always makes the same continent and the same starting politics. Current seed: <b>${esc(w.seed)}</b></div>
+      <div class="note">The same seed always makes the same continent, starting politics and run of events. Current seed: <b>${esc(w.seed)}</b></div>
       <h3>Save</h3>
       <div class="row2"><button id="copySave">Copy full save</button><button id="showSave">Show save text</button></div>
       <div id="saveBox"></div>
@@ -1721,7 +2021,7 @@ function renderPanel() {
       <h3>Chronicle</h3>
       ${S.chronicle.length ? S.chronicle.slice().reverse().map(c => `<div class="chron"><div class="when">${esc(c.when)}</div>${esc(c.text)}</div>`).join('') : '<div class="note">Nothing yet.</div>'}
       <h3>About</h3>
-      <div class="note">Parties and Politics · build ${BUILD}. Stage 2 of 8: the map, the people and the starting government. The monthly turn and your role as Arbiter arrive in later stages.</div>`;
+      <div class="note">Parties and Politics · build ${BUILD}. Stage 3 of 8: monthly turns, events and scoring. Lawmaking, elections and your Arbiter actions arrive in later stages.</div>`;
   }
 }
 function nationalMix(w, field, defs) {
@@ -1743,16 +2043,16 @@ function saveObject() {
   const w = S.world;
   return {
     game: GAME, version: SAVE_VERSION, build: BUILD, seed: w.seed, created: S.created, savedAt: new Date().toISOString(),
-    stage: 'people', month: S.world.pol.month, ui: { mode: S.mode, sub: S.sub, tab: S.tab, selected: S.selected },
+    stage: 'turns', month: S.game.month, engine: engineSave(S.world, S.game), ui: { mode: S.mode, sub: S.sub, tab: S.tab, selected: S.selected },
     chronicle: S.chronicle,
     summary: {
       country: w.countryName, federalCity: w.federal.name,
       regions: w.regions.map(g => ({ name: g.name, states: g.states.map(id => w.states[id].code) })),
-      nationalWellbeing: +nationalWellbeing(w.states).toFixed(2),
+      nationalWellbeing: +nationalWellbeing(w.states).toFixed(2), score: Math.round(S.game.score), approval: Math.round(S.game.approval), economy: econLabel(S.game.econ.cycle),
       president: { name: w.pol.president.name, party: w.pol.president.party, ev: w.pol.president.lastElection.ev },
       house: w.pol.houseCount, senate: w.pol.senateCount, court: w.pol.court.map(j => ({ name: j.name, age: j.age, party: j.party, lean: +j.lean.toFixed(2) })),
       states: w.states.map(s => ({ code: s.code, name: s.name, region: w.regions[s.region].name, capital: s.capital, pop: s.pop, areaSqMi: s.area, urbanPct: Math.round(s.urban * 100), coastal: s.coastal, seats: s.seats, ev: s.ev,
-        score: +stateScore(s).toFixed(1), gauges: s.gauges, governor: s.governor.party, legislature: s.legislature.control || 'none', senators: s.senators.map(x => x.party).join(''), delegation: s.delegation,
+        score: +stateScore(s).toFixed(1), gauges: Object.fromEntries(Object.entries(s.gauges).map(([k, v]) => [k, Math.round(v)])), governor: s.governor.party, legislature: s.legislature.control || 'none', senators: s.senators.map(x => x.party).join(''), delegation: s.delegation,
         lean: Object.fromEntries(PK.map(k => [k, +(s.lean[k] * 100).toFixed(1)])), economy: s.economy, communities: s.communities })),
     },
   };
@@ -1770,7 +2070,7 @@ function loadSave(obj) {
   if (obj.version > SAVE_VERSION) throw new Error('This save comes from a newer version of the game.');
   S.chronicle = obj.chronicle || []; S.created = obj.created || null;
   newWorld(obj.seed, false);
-  if (obj.stage === 'map') politicsChronicle(); // save from stage 1: add the new starting-government entries
+  if (obj.engine) S.game = engineLoad(S.world, obj.engine);
   if (obj.ui) {
     const old = { population: 'people', communities: 'people', economy: 'people' };
     if (old[obj.ui.mode]) { S.mode = 'people'; S.sub.people = obj.ui.mode; } else if (MODES.some(m => m.key === obj.ui.mode)) S.mode = obj.ui.mode;
@@ -1786,6 +2086,7 @@ function newWorld(seed, record = true) {
   const t0 = performance.now();
   S.world = generateWorld(seed);
   S.world.pol = generatePolitics(S.world);
+  S.game = initEngine(S.world);
   S.geo = buildGeometry(S.world);
   S.rasters = buildRasters(S.world);
   assignShadeVariants(S.world);
@@ -1807,13 +2108,30 @@ function politicsChronicle() {
     chronicle(`The new Congress convenes. House: ${PK.filter(k => pol.houseCount[k]).map(k => `${PARTY[k].name} ${pol.houseCount[k]}`).join(', ')}; ${pol.leaders.speaker.name} (${PARTY[pol.leaders.speaker.party].name}) is elected Speaker${hm.partners.length ? ' with coalition support' : ''}. Senate: ${PK.filter(k => pol.senateCount[k]).map(k => `${PARTY[k].name} ${pol.senateCount[k]}`).join(', ')}.`);
     chronicle(`You take up the role of Arbiter, trusted for now by all five parties. National Wellbeing stands at ${nationalWellbeing(w.states).toFixed(1)}; ${w.states.filter(s => stateScore(s) > 60).length} of 50 states score above 60.`);
 }
-function renderAll() { renderHeader(); renderLegend(); renderPanel(); clampView(); draw(); autosave(); }
+function renderAll() { renderHeader(); renderTurnbar(); renderLegend(); renderPanel(); clampView(); draw(); autosave(); }
+function playMonths(n) {
+  let all = [], start = S.game.month;
+  for (let i = 0; i < n; i++) {
+    const news = advanceMonth(S.world, S.game); if (!news) break;
+    for (const x of news) chronicle(x.text);
+    all = all.concat(news);
+  }
+  if (S.game.month === start) { toast('Paused before the midterm elections (coming in stage 5)'); return; }
+  S.game.lastNews = all; S.game.lastSpan = S.game.month - start;
+  const h = S.game.history, d = h[h.length - 1].wb - h[Math.max(0, h.length - 1 - (S.game.month - start))].wb;
+  if (S.tab !== 'state') S.tab = 'month';
+  renderAll();
+  $('panel').scrollTop = 0;
+  toast(`${monthLabel(S.game.month)} · Wellbeing ${h[h.length - 1].wb.toFixed(1)} (${signed(d)}) · ${all.filter(x => x.kind === 'event').length} new events`);
+}
 function boot() {
   setupInput();
   document.addEventListener('click', async e => {
-    const t = e.target.closest('[data-mode],[data-sub],[data-tab],[data-sel],[data-sort],#newMap,#copySave,#showSave,#loadBtn,#legend');
+    const t = e.target.closest('[data-mode],[data-sub],[data-tab],[data-sel],[data-sort],#newMap,#copySave,#showSave,#loadBtn,#legend,#nextMonth,#next6');
     if (!t) return;
     if (t.dataset.mode) { S.mode = t.dataset.mode; renderHeader(); renderLegend(); draw(); autosave(); }
+    else if (t.id === 'nextMonth') playMonths(1);
+    else if (t.id === 'next6') playMonths(6);
     else if (t.dataset.sub) { S.sub[S.mode] = t.dataset.sub; renderLegend(); draw(); autosave(); }
     else if (t.dataset.tab) { S.tab = t.dataset.tab; renderHeader(); renderPanel(); autosave(); }
     else if (t.dataset.sel) selectState(+t.dataset.sel, false);
@@ -1823,7 +2141,7 @@ function boot() {
       const seed = ($('seedIn').value || '').trim() || randomSeed();
       $('busy').style.display = 'flex';
       setTimeout(() => {
-        newWorld(seed); S.tab = 'nation';
+        newWorld(seed); S.tab = 'month';
         $('busy').style.display = 'none';
         history.replaceState(null, '', '?seed=' + encodeURIComponent(seed));
         renderAll(); toast('New continent: ' + S.world.countryName);
@@ -1837,7 +2155,7 @@ function boot() {
   });
   const urlSeed = new URLSearchParams(location.search).get('seed');
   let saved = null; try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { }
-  if (urlSeed && (!saved || saved.seed !== urlSeed)) { newWorld(urlSeed); S.tab = 'nation'; }
+  if (urlSeed && (!saved || saved.seed !== urlSeed)) { newWorld(urlSeed); S.tab = 'month'; }
   else if (saved && saved.game === GAME) { try { loadSave(saved); } catch (e) { newWorld(randomSeed()); } }
   else newWorld(randomSeed());
   renderAll();

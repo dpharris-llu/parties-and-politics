@@ -1,6 +1,6 @@
 # Parties and Politics — Design Document
 
-Draft 2 · 12 December 2026 · stages 1–2 built
+Draft 3 · 12 December 2026 · stages 1–3 built
 
 Parties and Politics is an endless, month-by-month domestic strategy game: you steer a
 fictional 50-state republic toward a country where every region and community can thrive.
@@ -54,8 +54,9 @@ or shared.
 5. **Character**: each state's terrain, coast access, rivers and latitude set its economy mix
    and its communities; population is then assigned (about 331 million in total, from roughly
    0.6 to 39 million per state).
-6. **Names**: states, capitals, regions and the country get generated names from four
-   region-flavoured syllable sets, filtered so no real US state name appears.
+6. **Names**: each state is named after a real city from around the world (outside the US),
+   drawn at random from a pool of about 170 (for example Lisbon, Nairobi, Kyoto, Lima).
+   Capitals, regions and the country get generated names.
 7. **Federal city**: a capital district (3 electoral votes, no senators or voting House
    member) is placed on the coast of the most populous region.
 
@@ -329,6 +330,33 @@ A typical month takes 1–2 minutes; a full presidential term about an hour.
 
 ---
 
+### Turn engine (stage 3 — built)
+
+- **Gauge movement**: each month every gauge moves part of the way toward its target. Months
+  for half the gap to close: Happiness and Safety 4, Trust 6, Wealth 10, Health and Education
+  40. A little random noise is added.
+- **Targets** start at each state's starting values and shift with:
+  - the national business cycle (states heavy in industry, tourism and services feel it most);
+  - energy and farm prices (energy and farm states gain when prices are high);
+  - knock-on effects: Wealth lifts Happiness, Health and Education; Safety lifts Happiness;
+    Happiness lifts Trust;
+  - national polarization (drifts upward faster under divided government) lowers Trust;
+  - events.
+- **Events**: 19 seeded event types, about 1.3 a month nationwide. Harmful: hurricanes (named,
+  coastal, June–November), floods, droughts, wildfires, ice storms, earthquakes, plant closures,
+  strikes, protests (more likely when Trust is low), governor scandals, outbreaks, crime waves,
+  rural hospital closures, teacher shortages. Helpful: new investment, energy booms, tech
+  clusters, record harvests, tourist seasons. Some spread to neighbouring states. Each lasts
+  2–30 months, hits hardest in its first third, then fades.
+- **National**: recessions and recoveries, energy price shocks, the President's approval
+  (driven by happiness, the economy and a fading honeymoon).
+- **Score**: National Wellbeing is added each month; milestones that need only the gauges are
+  live (Floor raised, Healthy republic, Learning nation, Trust restored, No one left behind).
+- **Briefing**: what happened this month, what is still in effect, the five lowest states, and
+  what is ahead. A January "year in review" goes to the chronicle.
+- **Temporary pause**: until elections exist (stage 5), the game pauses in October, Year 2. With
+  nobody intervening, Wellbeing drifts slightly downward, leaving room for the Arbiter.
+
 ## 8. Tech, platform and save format
 
 - One self-contained `index.html` (vanilla JavaScript, no libraries, no network calls), hosted
@@ -346,8 +374,11 @@ A typical month takes 1–2 minutes; a full presidential term about an hour.
 - **Chronicle**: a dated log of laws, elections, rulings, crises, actions and milestones.
 - **Copy full save**: one button copies the whole game as JSON text for pasting into a chat; a
   Load box takes it back. The map is regenerated from the seed, so it is not stored.
-- **Save format**: `{ "game": "parties-and-politics", "version": 1, "build": ..., "seed": ...,
-  ... }`; the version number lets later builds upgrade older saves.
+- **Save format** (version 2): `{ "game": "parties-and-politics", "version": 2, "build", "seed",
+  "engine": { month, rng, econ, approval, score, events, milestones, history, states: [gauges,
+  score history] }, "chronicle", "summary" }`. The map and starting politics regenerate from the
+  seed; everything that changes during play is stored, including the random-number state, so a
+  loaded game continues exactly as it would have.
 
 ---
 
@@ -361,8 +392,8 @@ Each stage is playable on GitHub Pages before the next begins.
 2. **People and parties** *(built)*: party support by community, governors, legislatures, the
    starting Congress, President and Court; the six gauges with starting values; Politics and
    Wellbeing map views; Capitol tab.
-3. **Turn engine**: monthly loop, gauges at their speeds, events, Wellbeing and score,
-   chronicle.
+3. **Turn engine** *(built)*: monthly loop, gauges at their speeds, events, economy, approval,
+   Wellbeing and score, milestones, Briefing tab, chronicle.
 4. **Lawmaking**: bills, committees, votes, filibuster, veto and override, annual budget,
    shutdowns.
 5. **Elections**: House, Senate classes, Electoral College, governors, census, redistricting.

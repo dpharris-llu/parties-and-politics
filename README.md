@@ -10,16 +10,18 @@ month under the real US constitutional rules.
 
 ## Status
 
-Stage 2 of 8: **the map, the people and the starting government.** Each game generates a
-new continent from a seed, with 50 fictional states in 7 regions, each with its own terrain,
-rivers, population, economy and community mix. A simulated election seats the House, Senate,
-President, governors and state legislatures; a 9-justice Supreme Court is appointed; and every
-state starts with six wellbeing gauges. The monthly turn and your role as Arbiter come next.
+Stage 3 of 8: **monthly turns.** Each game generates a new continent from a seed, with 50
+states (named after cities around the world) in 7 regions. A simulated election seats the
+starting government, and every state has six wellbeing gauges. Press **Next month** and the
+country moves on its own: the economy cycles, storms, strikes and booms strike states, and
+National Wellbeing adds to your score. For now the game pauses before the first midterm
+elections; lawmaking, elections and your Arbiter actions come next.
 
 The full plan is in [DESIGN.md](DESIGN.md).
 
 ## How to play (so far)
 
+- **Next month** (or **+6 mo**) advances time; the **Briefing** tab shows what happened.
 - Tap a state to open its profile; tap a neighbour chip to jump to it.
 - Map views: Regions, Terrain, People, Politics, Wellbeing, Votes (most have options
   along the top of the map).
