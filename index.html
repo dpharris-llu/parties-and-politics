@@ -1,0 +1,1453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta http-equiv="Cache-Control" content="no-cache">
+<title>Parties and Politics</title>
+<style>
+  :root {
+    --bg: #f4f1ea; --panel: #fffdf8; --ink: #23262b; --muted: #6b6f76; --line: #ddd6c8;
+    --accent: #2f5d8a; --accent2: #b8572f; --chip: #ece6d9;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-text-size-adjust: 100%; overflow: hidden; }
+  #app { display: flex; flex-direction: column; height: 100%; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  header { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 700; letter-spacing: .2px; }
+  header .country { color: var(--muted); font-size: 14px; }
+  header .spacer { flex: 1; }
+  .modes { display: flex; gap: 4px; flex-wrap: wrap; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--chip); color: var(--ink);
+    border-radius: 10px; min-height: 44px; padding: 0 14px; cursor: pointer; touch-action: manipulation; }
+  button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.small { min-height: 36px; padding: 0 10px; font-size: 14px; }
+  #main { flex: 1; display: flex; min-height: 0; }
+  #mapwrap { flex: 1; position: relative; min-width: 0; background: #2a5a80; }
+  #map { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+  #zoom { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; }
+  #zoom button { width: 44px; padding: 0; font-size: 22px; background: rgba(255,253,248,.92); }
+  #legend { position: absolute; left: 10px; bottom: 10px; background: rgba(255,253,248,.93); border: 1px solid var(--line);
+    border-radius: 10px; padding: 8px 10px; font-size: 13px; max-width: 60%; }
+  #legend .row { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+  #legend .sw { width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(0,0,0,.2); flex: none; }
+  #legend .title { font-weight: 600; margin-bottom: 3px; }
+  #legend.collapsed .body { display: none; }
+  #side { width: 380px; flex: none; display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line); min-height: 0; }
+  .tabs { display: flex; border-bottom: 1px solid var(--line); }
+  .tabs button { flex: 1; border: 0; border-radius: 0; background: transparent; border-bottom: 3px solid transparent; font-weight: 600; color: var(--muted); padding: 0 4px; }
+  .tabs button.on { color: var(--accent); border-bottom-color: var(--accent); background: transparent; }
+  #panel { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px 14px 30px; }
+  h2 { font-size: 20px; margin: 2px 0 2px; }
+  h3 { font-size: 14px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin: 16px 0 6px; }
+  .sub { color: var(--muted); font-size: 14px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin-top: 10px; }
+  .stat { background: var(--bg); border-radius: 8px; padding: 6px 9px; }
+  .stat b { display: block; font-size: 17px; }
+  .stat span { font-size: 12px; color: var(--muted); }
+  .bar { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 14px; }
+  .bar .lbl { width: 150px; flex: none; }
+  .bar .track { flex: 1; height: 12px; background: var(--bg); border-radius: 6px; overflow: hidden; }
+  .bar .fill { height: 100%; border-radius: 6px; }
+  .bar .val { width: 38px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { background: var(--chip); border-radius: 16px; padding: 0 12px; min-height: 36px; display: inline-flex; align-items: center; font-size: 14px; cursor: pointer; border: 1px solid var(--line); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 4px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.pick { cursor: pointer; }
+  tr.pick.sel td { background: #e5eef7; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+  .sortbar { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 8px; }
+  textarea, input[type=text] { width: 100%; font: 14px/1.3 ui-monospace, Menlo, monospace; border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: #fff; -webkit-user-select: text; user-select: text; }
+  input[type=text] { font: inherit; min-height: 44px; }
+  .row2 { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+  .note { font-size: 13px; color: var(--muted); }
+  .chron { font-size: 14px; border-bottom: 1px solid var(--line); padding: 6px 0; }
+  .chron .when { color: var(--muted); font-size: 12px; }
+  .empty { color: var(--muted); padding: 20px 0; text-align: center; }
+  #toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); background: #23262b; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 10; }
+  #toast.show { opacity: .95; }
+  #busy { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; color: #fff; font-size: 18px; background: rgba(20,40,60,.55); }
+  @media (orientation: portrait), (max-width: 820px) {
+    #main { flex-direction: column; }
+    #side { width: auto; height: 44%; border-left: 0; border-top: 1px solid var(--line); }
+    .bar .lbl { width: 130px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Parties and Politics</h1>
+    <span class="country" id="country"></span>
+    <span class="spacer"></span>
+    <div class="modes" id="modes"></div>
+  </header>
+  <div id="main">
+    <div id="mapwrap">
+      <canvas id="map"></canvas>
+      <div id="zoom">
+        <button id="zin" aria-label="Zoom in">+</button>
+        <button id="zout" aria-label="Zoom out">−</button>
+        <button id="zreset" aria-label="Reset view" style="font-size:15px">⤢</button>
+      </div>
+      <div id="legend"></div>
+      <div id="busy">Drawing a new continent…</div>
+    </div>
+    <div id="side">
+      <div class="tabs" id="tabs"></div>
+      <div id="panel"></div>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+<script>
+'use strict';
+/* =====================================================================
+   Parties and Politics — stage 1: the generated map of 50 states
+   Everything is seeded: the same seed always gives the same continent.
+   ===================================================================== */
+const GAME = 'parties-and-politics', SAVE_VERSION = 1, BUILD = '0.1.0 (map)';
+const W = 240, H = 150, N = W * H;
+const SAVE_KEY = 'pnp_save_v1';
+
+/* ---------- seeded random ---------- */
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function hashStr(s) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15;
+  return h >>> 0;
+}
+function makeNoise(seed) {
+  const sm = Math.imul(seed | 0, 0x2545F491) | 0;
+  function h(ix, iy) {
+    let n = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + sm) | 0;
+    n = Math.imul(n ^ (n >>> 13), 1274126177); n ^= n >>> 16;
+    return (n >>> 0) / 4294967296;
+  }
+  function v(x, y) {
+    const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    const a = h(ix, iy), b = h(ix + 1, iy), c = h(ix, iy + 1), d = h(ix + 1, iy + 1);
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  }
+  function fbm(x, y, oct) {
+    let s = 0, amp = 0.5, f = 1, norm = 0;
+    for (let i = 0; i < oct; i++) { s += amp * v(x * f + i * 17.1, y * f + i * 9.7); norm += amp; amp *= 0.5; f *= 2.03; }
+    return s / norm;
+  }
+  return { v, fbm };
+}
+
+/* ---------- small helpers ---------- */
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const idx = (x, y) => y * W + x;
+const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const N8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+class Heap { // min-heap of [key, value]
+  constructor() { this.k = []; this.v = []; }
+  get size() { return this.k.length; }
+  push(key, val) {
+    const k = this.k, v = this.v; let i = k.length; k.push(key); v.push(val);
+    while (i > 0) { const p = (i - 1) >> 1; if (k[p] <= key) break; k[i] = k[p]; v[i] = v[p]; i = p; }
+    k[i] = key; v[i] = val;
+  }
+  pop() {
+    const k = this.k, v = this.v, topV = v[0]; this.topKey = k[0];
+    const lk = k.pop(), lv = v.pop(), n = k.length;
+    if (n > 0) {
+      let i = 0;
+      while (true) {
+        let c = 2 * i + 1; if (c >= n) break;
+        if (c + 1 < n && k[c + 1] < k[c]) c++;
+        if (k[c] >= lk) break;
+        k[i] = k[c]; v[i] = v[c]; i = c;
+      }
+      k[i] = lk; v[i] = lv;
+    }
+    return topV;
+  }
+}
+function rankNormalize(arr, mask) { // returns ranks 0..1 for masked cells
+  const ids = []; for (let i = 0; i < N; i++) if (mask[i]) ids.push(i);
+  ids.sort((a, b) => arr[a] - arr[b]);
+  const out = new Float32Array(N), n = ids.length;
+  for (let r = 0; r < n; r++) out[ids[r]] = n > 1 ? r / (n - 1) : 0;
+  return out;
+}
+function quantile(values, q) { const s = Array.from(values).sort((a, b) => a - b); return s[Math.floor(clamp(q, 0, 1) * (s.length - 1))]; }
+function largestRemainder(weights, total) {
+  const sum = weights.reduce((a, b) => a + b, 0) || 1;
+  const raw = weights.map(w => w / sum * total), fl = raw.map(Math.floor);
+  let left = total - fl.reduce((a, b) => a + b, 0);
+  raw.map((r, i) => [r - fl[i], i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { fl[i]++; left--; } });
+  return fl;
+}
+
+/* ---------- names ---------- */
+const REAL_STATES = ['alabama','alaska','arizona','arkansas','california','colorado','connecticut','delaware','florida','georgia','hawaii','idaho','illinois','indiana','iowa','kansas','kentucky','louisiana','maine','maryland','massachusetts','michigan','minnesota','mississippi','missouri','montana','nebraska','nevada','new hampshire','new jersey','new mexico','new york','north carolina','north dakota','ohio','oklahoma','oregon','pennsylvania','rhode island','south carolina','south dakota','tennessee','texas','utah','vermont','virginia','washington','west virginia','wisconsin','wyoming','columbia','dakota','carolina','america','canada','mexico','puerto rico','guam'];
+const BLOCK = ['nig','fag','cum','tit','sex','rape','anus','cock','dick','slut','whor','porn','shit','piss','fuk','fuck','kike','spic','coon','jap','homo','nazi','hell','damn','arse','ass','poo','turd'];
+const FLAVORS = {
+  seaboard: { a: ['ash','bram','cal','dun','elm','fair','glen','hal','kes','lind','mar','nor','pem','ried','sel','thorn','wick','wyn','hart','brook','ald','cran','pell','stan','wes','cor','bev','chel','dor','ever'], m: ['en','er','ing','ow','ley','a'], b: ['ford','ton','wick','mere','shire','dale','land','more','bury','holm','field','ridge','haven','sey','worth','stead'] },
+  gulf: { a: ['cor','ver','sal','mon','pal','tor','alb','lor','mir','cas','ser','val','sol','ar','bel','cal','ner','or','quin','tem','lu','mar','es','pe','ro'], m: ['ad','ar','en','il','or','e'], b: ['ana','ova','eira','ita','ado','esa','oza','illa','era','ales','ena','ia','ano','osa','ero','enta'] },
+  plains: { a: ['bren','cald','drey','ferr','garr','hask','jor','kess','lark','mott','pell','quin','rask','stell','tarr','varn','wend','yarr','bask','corr','dell','harl','tor','ross','brax'], m: ['a','e','o','in','er'], b: ['ock','ara','en','ith','ow','ane','is','ia','or','ah','ern','ay','ton','an'] },
+  lakes: { a: ['bel','cha','del','fon','gar','lav','mer','pra','ros','tre','vau','bois','lum','clair','sau','gren','orl','val','beau','mont'], m: ['e','i','ou','an','el'], b: ['aine','elle','ois','enne','ac','ieu','onne','ande','eau','ette','ine','ais','ard'] },
+};
+function nameOk(s, used) {
+  const l = s.toLowerCase();
+  if (used.has(l)) return false;
+  for (const r of REAL_STATES) if (l === r || l.includes(r)) return false;
+  for (const b of BLOCK) if (l.includes(b)) return false;
+  if (/(.)\1\1/.test(l) || /[aeiou]{3}/.test(l.replace(/eau|ieu|ou/g, 'x'))) return false;
+  if (/aa|ii|uu|oo[^k]|eau.|ouai|aue|oan|hsh|ssh|mm|nnn|wn[^d]|[^aeiou]{4}|erer|arar|oror|enen|[aeiou]eau|[aeiou]ieu|eie|aie|oie|uie|aea|eio|oua/.test(l)) return false;
+  if (/ia$/.test(l) && l.length > 9) return false;
+  return true;
+}
+function makeName(rnd, flavor, used, opts = {}) {
+  const f = FLAVORS[flavor], pick = a => a[Math.floor(rnd() * a.length)];
+  for (let t = 0; t < 400; t++) {
+    let s = pick(f.a) + (rnd() < (opts.mid ?? 0.25) ? pick(f.m) : '') + pick(f.b);
+    s = s.replace(/(.)\1\1/g, '$1$1');
+    if (s.length < 4 || s.length > (opts.max || 11)) continue;
+    s = s.charAt(0).toUpperCase() + s.slice(1);
+    if (!nameOk(s, used)) continue;
+    used.add(s.toLowerCase());
+    return s;
+  }
+  const s = 'Terra ' + used.size; used.add(s.toLowerCase()); return s;
+}
+
+/* ---------- reference data ---------- */
+const TERRAIN = [
+  { key: 'ocean', name: 'Ocean', color: [42, 90, 128] },
+  { key: 'lake', name: 'Lake', color: [64, 120, 160] },
+  { key: 'plains', name: 'Plains', color: [178, 196, 128] },
+  { key: 'dry', name: 'Dry plains', color: [210, 198, 140] },
+  { key: 'desert', name: 'Desert', color: [226, 196, 140] },
+  { key: 'forest', name: 'Forest', color: [104, 148, 92] },
+  { key: 'wetland', name: 'Wetland', color: [118, 156, 132] },
+  { key: 'hills', name: 'Hills', color: [160, 164, 108] },
+  { key: 'mountain', name: 'Mountains', color: [150, 136, 116] },
+  { key: 'peak', name: 'High peaks', color: [226, 224, 218] },
+];
+const T = { OCEAN: 0, LAKE: 1, PLAINS: 2, DRY: 3, DESERT: 4, FOREST: 5, WETLAND: 6, HILLS: 7, MOUNTAIN: 8, PEAK: 9 };
+const TERRAIN_COST = [7, 7, 1, 1, 1.1, 1.35, 1.6, 1.9, 3.6, 5];
+const SECTORS = [
+  { key: 'farm', name: 'Farming', color: '#9bbf5a' },
+  { key: 'industry', name: 'Industry', color: '#8a7f9e' },
+  { key: 'energy', name: 'Energy & mining', color: '#c98a3c' },
+  { key: 'services', name: 'Services & finance', color: '#4f86b8' },
+  { key: 'tourism', name: 'Tourism', color: '#d7678a' },
+];
+const COMMUNITIES = [
+  { key: 'harbor', name: 'Harbor Cities', color: '#3f7cc0', desc: 'Large coastal metros: finance, trade and services' },
+  { key: 'farms', name: 'Heartland Farms', color: '#a3b84a', desc: 'Plains and river valleys: grain and livestock' },
+  { key: 'mill', name: 'Mill Towns', color: '#8b6f9e', desc: 'Inland river and lake towns: manufacturing' },
+  { key: 'frontier', name: 'Frontier Range', color: '#c48a52', desc: 'Mountains and high desert: ranching and land use' },
+  { key: 'sunbelt', name: 'Sunbelt Suburbs', color: '#e0a53a', desc: 'Warm, fast-growing suburbs: construction and services' },
+  { key: 'delta', name: 'Delta Parishes', color: '#3f9e8c', desc: 'Southern lowlands and coast: fishing, ports, small farms' },
+  { key: 'campus', name: 'Campus Corridors', color: '#c9577a', desc: 'University and tech towns: research and software' },
+  { key: 'timber', name: 'Timber & Mine Hills', color: '#5e7d4a', desc: 'Forested uplands: logging, coal and minerals' },
+];
+const REGION_COLORS = ['#d98c5f', '#7fae6e', '#6f9fc8', '#cfae52', '#a685c2', '#5fb3a6', '#d27a8f'];
+
+/* =====================================================================
+   WORLD GENERATION
+   ===================================================================== */
+function generateWorld(seedStr) {
+  const seed = hashStr(String(seedStr));
+  const rnd = mulberry32(seed);
+  const nz = makeNoise(seed ^ 0x9e3779b9), nz2 = makeNoise(seed ^ 0x85ebca6b), nz3 = makeNoise(seed ^ 0xc2b2ae35), nz4 = makeNoise(seed ^ 0x27d4eb2f);
+
+  /* --- 1. landmass --- */
+  const base = new Float32Array(N);
+  const cx = 0.5 + (rnd() - 0.5) * 0.05, cy = 0.5 + (rnd() - 0.5) * 0.05;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const nx = x / W, ny = y / H;
+    const wx = nx + (nz2.fbm(nx * 3, ny * 3, 4) - 0.5) * 0.32;
+    const wy = ny + (nz2.fbm(nx * 3 + 7.3, ny * 3 + 2.1, 4) - 0.5) * 0.32;
+    const dx = (wx - cx) / 0.5, dy = (wy - cy) / 0.47;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    const n = nz.fbm(nx * 8, ny * 5, 6);
+    let b = 1.0 - d * 1.1 + (n - 0.5) * 1.05;
+    const edge = Math.min(x, y, W - 1 - x, H - 1 - y);
+    if (edge < 6) b -= (6 - edge) * 0.25;
+    base[idx(x, y)] = b;
+  }
+  const thr = quantile(base, 1 - 0.52);
+  let land = new Uint8Array(N);
+  for (let i = 0; i < N; i++) land[i] = base[i] > thr ? 1 : 0;
+
+  // components: keep main continent + islands of reasonable size; small lakes filled
+  function components(mask, val) {
+    const comp = new Int32Array(N).fill(-1), sizes = [];
+    for (let i = 0; i < N; i++) {
+      if (mask[i] !== val || comp[i] >= 0) continue;
+      const id = sizes.length; let size = 0; const st = [i]; comp[i] = id;
+      while (st.length) {
+        const c = st.pop(); size++;
+        const x = c % W, y = (c / W) | 0;
+        for (const [ox, oy] of N4) {
+          const xx = x + ox, yy = y + oy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+          const j = idx(xx, yy); if (mask[j] === val && comp[j] < 0) { comp[j] = id; st.push(j); }
+        }
+      }
+      sizes.push(size);
+    }
+    return { comp, sizes };
+  }
+  let lc = components(land, 1);
+  let mainId = 0; lc.sizes.forEach((s, i) => { if (s > lc.sizes[mainId]) mainId = i; });
+  for (let i = 0; i < N; i++) if (land[i] && lc.comp[i] !== mainId && lc.sizes[lc.comp[i]] < 30) land[i] = 0;
+  let wc = components(land, 0);
+  const oceanId = wc.comp[0];
+  const lake = new Uint8Array(N);
+  for (let i = 0; i < N; i++) if (!land[i] && wc.comp[i] !== oceanId) {
+    if (wc.sizes[wc.comp[i]] < 28) land[i] = 1; else lake[i] = 1;
+  }
+  lc = components(land, 1);
+  mainId = 0; lc.sizes.forEach((s, i) => { if (s > lc.sizes[mainId]) mainId = i; });
+  const mainland = new Uint8Array(N);
+  for (let i = 0; i < N; i++) if (land[i] && lc.comp[i] === mainId) mainland[i] = 1;
+
+  /* distance to ocean (for land) and to land (for water) */
+  function bfsDist(sourceFn, passFn) {
+    const dist = new Int32Array(N).fill(1e9), q = new Int32Array(N); let qh = 0, qt = 0;
+    for (let i = 0; i < N; i++) if (sourceFn(i)) { dist[i] = 0; q[qt++] = i; }
+    while (qh < qt) {
+      const c = q[qh++], x = c % W, y = (c / W) | 0;
+      for (const [ox, oy] of N4) {
+        const xx = x + ox, yy = y + oy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+        const j = idx(xx, yy); if (dist[j] > dist[c] + 1 && passFn(j)) { dist[j] = dist[c] + 1; q[qt++] = j; }
+      }
+    }
+    return dist;
+  }
+  const isOcean = i => !land[i] && !lake[i];
+  const coastDist = bfsDist(isOcean, i => land[i] === 1);      // land cells: distance to ocean
+  const waterDist = bfsDist(i => land[i] === 1, i => !land[i]); // water cells: distance to land
+  const lakeDist = bfsDist(i => lake[i] === 1, i => land[i] === 1);
+
+  /* --- 2. mountains, elevation, climate --- */
+  function makeRange(x0, x1, yA, yB, wobble) {
+    const pts = [];
+    for (let k = 0; k <= 4; k++) {
+      const t = k / 4; pts.push([(x0 + (x1 - x0) * t + (rnd() - 0.5) * wobble) * W, (yA + (yB - yA) * t) * H]);
+    }
+    return pts;
+  }
+  const r1x = 0.17 + rnd() * 0.13;
+  const range1 = makeRange(r1x + (rnd() - 0.5) * 0.06, r1x + (rnd() - 0.5) * 0.08, 0.03, 0.97, 0.06);
+  const r2x = 0.66 + rnd() * 0.14, r2y = 0.15 + rnd() * 0.2;
+  const range2 = makeRange(r2x + 0.05, r2x - 0.04, r2y, r2y + 0.45 + rnd() * 0.15, 0.05);
+  const ranges = [{ pts: range1, w: 9 + rnd() * 4, s: 0.95 }, { pts: range2, w: 6 + rnd() * 2, s: 0.45 }];
+  if (rnd() < 0.6) {
+    const ax = 0.35 + rnd() * 0.3, ay = 0.25 + rnd() * 0.5;
+    ranges.push({ pts: makeRange(ax, ax + 0.12, ay, ay + 0.18, 0.04), w: 5, s: 0.32 });
+  }
+  function segDist(px, py, pts) {
+    let best = 1e9;
+    for (let k = 0; k < pts.length - 1; k++) {
+      const [ax, ay] = pts[k], [bx, by] = pts[k + 1];
+      const vx = bx - ax, vy = by - ay, t = clamp(((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy), 0, 1);
+      const dx = px - ax - vx * t, dy = py - ay - vy * t; best = Math.min(best, Math.sqrt(dx * dx + dy * dy));
+    }
+    return best;
+  }
+  function rangeXAt(y, pts) { // x of polyline at row y
+    for (let k = 0; k < pts.length - 1; k++) {
+      const [ax, ay] = pts[k], [bx, by] = pts[k + 1];
+      if (y >= ay && y <= by) return ax + (bx - ax) * ((y - ay) / (by - ay || 1));
+    }
+    return y < pts[0][1] ? pts[0][0] : pts[pts.length - 1][0];
+  }
+  const elev = new Float32Array(N), moist = new Float32Array(N), temp = new Float32Array(N);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = idx(x, y), nx = x / W, ny = y / H;
+    let m = 0;
+    for (const r of ranges) {
+      const d = segDist(x, y, r.pts);
+      if (d < r.w * 3) {
+        const ridge = 1 - Math.abs(2 * nz4.fbm(nx * 14, ny * 14, 4) - 1);
+        m += r.s * Math.exp(-(d * d) / (r.w * r.w)) * (0.45 + 0.75 * ridge);
+      }
+    }
+    const e = land[i] ? (base[i] - thr) * 0.55 + m + (nz3.fbm(nx * 14, ny * 14, 4) - 0.5) * 0.18 + Math.min(coastDist[i], 30) * 0.004 : -0.1 - Math.min(waterDist[i], 20) * 0.01;
+    elev[i] = e;
+    // moisture: noise + coastal + east-wet + rain shadow east of main range
+    let mo = 0.5 * nz3.fbm(nx * 4 + 11, ny * 4 + 5, 5) + 0.35 * (1 - Math.min(1, coastDist[i] / 32)) + (nx - 0.5) * 0.45;
+    mo += 0.25 * (1 - Math.min(1, lakeDist[i] / 10)) * (land[i] ? 1 : 0);
+    const off = x - rangeXAt(y, range1);
+    if (off > 0 && off < 0.32 * W) mo -= 0.32 * (1 - off / (0.32 * W));
+    moist[i] = mo;
+    temp[i] = 1 - ny * 0.9 - Math.max(0, e) * 0.35 + (nz.fbm(nx * 2 + 3, ny * 2, 3) - 0.5) * 0.12;
+  }
+  const elevRank = rankNormalize(elev, land), moistRank = rankNormalize(moist, land);
+  const ter = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    if (!land[i]) { ter[i] = lake[i] ? T.LAKE : T.OCEAN; continue; }
+    const er = elevRank[i], mr = moistRank[i], tp = temp[i];
+    if (er > 0.975) ter[i] = T.PEAK;
+    else if (er > 0.915) ter[i] = T.MOUNTAIN;
+    else if (er > 0.80) ter[i] = T.HILLS;
+    else if (mr < 0.13 && tp > 0.3) ter[i] = T.DESERT;
+    else if (mr < 0.36) ter[i] = T.DRY;
+    else if (mr > 0.8 && er < 0.35 && tp > 0.45) ter[i] = T.WETLAND;
+    else if (mr > 0.6 || (tp < 0.22 && mr > 0.45)) ter[i] = T.FOREST;
+    else ter[i] = T.PLAINS;
+  }
+
+  /* --- 3. rivers: priority-flood drainage + flow accumulation --- */
+  const down = new Int32Array(N).fill(-1), filled = new Float32Array(N), order = [];
+  {
+    // priority flood: each land cell drains to the cell that first reached it from the sea
+    const seen = new Uint8Array(N), hp = new Heap();
+    for (let i = 0; i < N; i++) if (!land[i]) { seen[i] = 1; filled[i] = elev[i]; }
+    for (let i = 0; i < N; i++) if (land[i]) {
+      const x = i % W, y = (i / W) | 0;
+      for (const [ox, oy] of N8) {
+        const xx = x + ox, yy = y + oy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+        const j = idx(xx, yy); if (!land[j]) { hp.push(elev[i], i * N + j); break; }
+      }
+    }
+    while (hp.size) {
+      const v = hp.pop(), key = hp.topKey, c = Math.floor(v / N), par = v - c * N;
+      if (seen[c]) continue;
+      seen[c] = 1; filled[c] = key; down[c] = par; order.push(c);
+      const x = c % W, y = (c / W) | 0;
+      for (const [ox, oy] of N8) {
+        const xx = x + ox, yy = y + oy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+        const j = idx(xx, yy);
+        if (seen[j]) continue;
+        hp.push(Math.max(elev[j], key + 1e-5), j * N + c);
+      }
+    }
+  }
+  const acc = new Float32Array(N);
+  for (let i = 0; i < N; i++) if (land[i]) acc[i] = 0.25 + Math.max(0, moistRank[i]) * (temp[i] > 0 ? 1 : 0.6);
+  for (let k = order.length - 1; k >= 0; k--) { const c = order[k], d = down[c]; if (d >= 0 && land[d]) acc[d] += acc[c]; }
+  const landAcc = []; for (let i = 0; i < N; i++) if (land[i]) landAcc.push(acc[i]);
+  const rThr = quantile(landAcc, 0.955), rMid = quantile(landAcc, 0.985), rMajor = quantile(landAcc, 0.9935);
+  const river = new Uint8Array(N); // 0 none, 1 small, 2 medium, 3 major
+  for (let i = 0; i < N; i++) if (land[i] && acc[i] >= rThr) river[i] = acc[i] >= rMajor ? 3 : acc[i] >= rMid ? 2 : 1;
+
+  /* --- 4. settlement attractiveness --- */
+  const attract = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    if (!land[i]) continue;
+    let a = (0.3 + 0.7 * moistRank[i]) * (1 - 0.8 * elevRank[i] * elevRank[i]);
+    if (temp[i] < 0.12) a *= 0.45;
+    a *= 1 + 1.7 * Math.exp(-(coastDist[i] - 1) / 3);
+    a *= 1 + 0.6 * Math.exp(-(lakeDist[i] - 1) / 3);
+    if (river[i]) a *= 1 + 0.45 * river[i];
+    if (ter[i] === T.DESERT) a *= 0.5;
+    attract[i] = a;
+  }
+  // smoothed attractiveness (box blur r=6) for seed spacing
+  const smooth = new Float32Array(N);
+  {
+    const tmp = new Float32Array(N), r = 6;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let s = 0; for (let k = -r; k <= r; k++) { const xx = clamp(x + k, 0, W - 1); s += attract[idx(xx, y)]; } tmp[idx(x, y)] = s; }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let s = 0; for (let k = -r; k <= r; k++) { const yy = clamp(y + k, 0, H - 1); s += tmp[idx(x, yy)]; } smooth[idx(x, y)] = s; }
+  }
+  const smRank = rankNormalize(smooth, mainland);
+
+  /* --- 5. state seeds --- */
+  const NSTATES = 50;
+  const mainCells = []; for (let i = 0; i < N; i++) if (mainland[i] && coastDist[i] >= 1) mainCells.push(i);
+  const landCount = land.reduce((a, b) => a + b, 0);
+  const cum = []; let tot = 0;
+  for (const c of mainCells) { tot += Math.pow(0.15 + smRank[c], 1.6); cum.push(tot); }
+  function sampleCell() {
+    const r = rnd() * tot; let lo = 0, hi = cum.length - 1;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (cum[mid] < r) lo = mid + 1; else hi = mid; }
+    return mainCells[lo];
+  }
+  let seeds = [], baseR = Math.sqrt(mainCells.length / NSTATES) * 0.95;
+  for (let attempt = 0; attempt < 40 && seeds.length < NSTATES; attempt++) {
+    seeds = [];
+    for (let t = 0; t < 30000 && seeds.length < NSTATES; t++) {
+      const c = sampleCell(), x = c % W, y = (c / W) | 0;
+      const rC = baseR * (1.45 - 0.85 * smRank[c]);
+      let ok = true;
+      for (const s of seeds) {
+        const dx = s.x - x, dy = s.y - y, need = (rC + s.r) / 2;
+        if (dx * dx + dy * dy < need * need) { ok = false; break; }
+      }
+      if (ok) seeds.push({ x, y, c, r: rC });
+    }
+    baseR *= 0.93;
+  }
+  seeds = seeds.slice(0, NSTATES);
+
+  /* --- 6. grow states (Dijkstra with terrain costs) --- */
+  const owner = new Int16Array(N).fill(-1);
+  const states = seeds.map((s, id) => {
+    const dryWest = moistRank[s.c] < 0.42 && elevRank[s.c] < 0.9 && s.x < W * 0.62;
+    return { id, seedCell: s.c, speed: 0.78 + rnd() * 0.5 + (s.x < W * 0.45 ? 0.12 : 0), survey: dryWest && rnd() < 0.75 };
+  });
+  {
+    const dist = new Float32Array(N).fill(1e9), hp = new Heap();
+    for (const s of states) { dist[s.seedCell] = 0; hp.push(0, s.seedCell * 64 + s.id); }
+    while (hp.size) {
+      const v = hp.pop(), d = hp.topKey, c = Math.floor(v / 64), sid = v % 64;
+      if (owner[c] >= 0) continue;
+      owner[c] = sid;
+      const st = states[sid], x = c % W, y = (c / W) | 0;
+      for (let k = 0; k < 8; k++) {
+        const [ox, oy] = N8[k], xx = x + ox, yy = y + oy;
+        if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+        const j = idx(xx, yy); if (owner[j] >= 0) continue;
+        const diag = k >= 4;
+        let cost;
+        if (!land[j]) cost = 7 * (diag ? 1.414 : 1);
+        else if (st.survey) cost = 1 / st.speed;
+        else {
+          cost = (diag ? 1.414 : 1) * TERRAIN_COST[ter[j]] / st.speed;
+          if (river[j] === 3 && river[c] !== 3) cost += 6;
+        }
+        const nd = d + cost;
+        if (nd < dist[j] - 1e-9 || (Math.abs(nd - dist[j]) < 1e-9)) { dist[j] = nd; hp.push(nd, j * 64 + sid); }
+      }
+    }
+  }
+  for (let i = 0; i < N; i++) if (!land[i]) owner[i] = -1;
+  // tidy fragments: re-home detached mainland pieces of a state to their neighbours
+  for (let pass = 0; pass < 3; pass++) {
+    const comp = new Int32Array(N).fill(-1); const compInfo = [];
+    for (let i = 0; i < N; i++) {
+      if (owner[i] < 0 || comp[i] >= 0) continue;
+      const id = compInfo.length, cells = [i], st = [i]; comp[i] = id;
+      while (st.length) {
+        const c = st.pop(), x = c % W, y = (c / W) | 0;
+        for (const [ox, oy] of N4) {
+          const xx = x + ox, yy = y + oy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+          const j = idx(xx, yy); if (owner[j] === owner[i] && comp[j] < 0) { comp[j] = id; st.push(j); cells.push(j); }
+        }
+      }
+      compInfo.push({ s: owner[i], cells, hasSeed: cells.includes(states[owner[i]].seedCell) });
+    }
+    let changed = false;
+    for (const ci of compInfo) {
+      if (ci.hasSeed) continue;
+      const cnt = new Map();
+      for (const c of ci.cells) {
+        const x = c % W, y = (c / W) | 0;
+        for (const [ox, oy] of N4) {
+          const xx = x + ox, yy = y + oy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+          const o = owner[idx(xx, yy)]; if (o >= 0 && o !== ci.s) cnt.set(o, (cnt.get(o) || 0) + 1);
+        }
+      }
+      if (cnt.size === 0) continue; // a whole island: keep it
+      let best = -1, bc = -1; for (const [o, n] of cnt) if (n > bc) { bc = n; best = o; }
+      for (const c of ci.cells) owner[c] = best; changed = true;
+    }
+    if (!changed) break;
+  }
+
+  /* --- 7. per-state geography stats --- */
+  for (const s of states) Object.assign(s, { cells: 0, sx: 0, sy: 0, terr: new Array(10).fill(0), coastCells: 0, lakeShore: 0, riverCells: 0, majorRiver: 0, tempSum: 0, moistSum: 0, attract: 0, neighbors: new Map() });
+  for (let i = 0; i < N; i++) {
+    const o = owner[i]; if (o < 0) continue;
+    const s = states[o], x = i % W, y = (i / W) | 0;
+    s.cells++; s.sx += x + 0.5; s.sy += y + 0.5; s.terr[ter[i]]++;
+    s.tempSum += temp[i]; s.moistSum += moistRank[i]; s.attract += Math.pow(attract[i], 1.35);
+    if (coastDist[i] === 1) s.coastCells++;
+    if (lakeDist[i] === 1) s.lakeShore++;
+    if (river[i]) s.riverCells++; if (river[i] === 3) s.majorRiver++;
+    for (const [ox, oy] of N4) {
+      const xx = x + ox, yy = y + oy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+      const o2 = owner[idx(xx, yy)]; if (o2 >= 0 && o2 !== o) s.neighbors.set(o2, (s.neighbors.get(o2) || 0) + 1);
+    }
+  }
+  for (const s of states) {
+    s.cx = s.sx / s.cells; s.cy = s.sy / s.cells; s.temp = s.tempSum / s.cells; s.moist = s.moistSum / s.cells;
+    s.coastal = s.coastCells >= 3;
+    s.share = t => s.terr[t] / s.cells;
+  }
+  // islands that touch nobody: treat as neighbours of the nearest state for region-building
+  for (const s of states) if (s.neighbors.size === 0) {
+    let best = -1, bd = 1e9; for (const o of states) if (o !== s) { const d = (o.cx - s.cx) ** 2 + (o.cy - s.cy) ** 2; if (d < bd) { bd = d; best = o.id; } }
+    s.neighbors.set(best, 1); states[best].neighbors.set(s.id, 1);
+  }
+
+  /* --- 8. regions: 7 contiguous, balanced groups --- */
+  const NREG = 7;
+  const rSeeds = [];
+  {
+    let first = 0, bx = 1e9; for (const s of states) if (s.cx < bx) { bx = s.cx; first = s.id; }
+    rSeeds.push(first);
+    while (rSeeds.length < NREG) {
+      let best = -1, bd = -1;
+      for (const s of states) {
+        if (rSeeds.includes(s.id)) continue;
+        let md = 1e9; for (const r of rSeeds) md = Math.min(md, (states[r].cx - s.cx) ** 2 + (states[r].cy - s.cy) ** 2);
+        if (md > bd) { bd = md; best = s.id; }
+      }
+      rSeeds.push(best);
+    }
+  }
+  const regionOf = new Array(NSTATES).fill(-1);
+  const regionStates = rSeeds.map((sid, r) => { regionOf[sid] = r; return [sid]; });
+  for (let guard = 0; guard < 500 && regionOf.includes(-1); guard++) {
+    const orderR = [...Array(NREG).keys()].sort((a, b) => regionStates[a].length - regionStates[b].length);
+    let moved = false;
+    for (const r of orderR) {
+      let best = -1, bd = 1e9; const sc = states[rSeeds[r]];
+      for (const sid of regionStates[r]) for (const [nb] of states[sid].neighbors) {
+        if (regionOf[nb] >= 0) continue;
+        const d = (states[nb].cx - sc.cx) ** 2 + (states[nb].cy - sc.cy) ** 2;
+        if (d < bd) { bd = d; best = nb; }
+      }
+      if (best >= 0) { regionOf[best] = r; regionStates[r].push(best); moved = true; break; }
+    }
+    if (!moved) break;
+  }
+  for (const s of states) if (regionOf[s.id] < 0) { regionOf[s.id] = 0; regionStates[0].push(s.id); }
+  for (const s of states) s.region = regionOf[s.id];
+
+  /* --- 9. region character + names --- */
+  const regions = regionStates.map((ids, r) => {
+    const g = { id: r, states: ids, color: REGION_COLORS[r] };
+    let cells = 0, sx = 0, sy = 0, terr = new Array(10).fill(0), coastal = 0, temp = 0, lakeShore = 0;
+    for (const id of ids) { const s = states[id]; cells += s.cells; sx += s.cx * s.cells; sy += s.cy * s.cells; s.terr.forEach((v, k) => terr[k] += v); coastal += s.coastal ? 1 : 0; temp += s.temp * s.cells; lakeShore += s.lakeShore; }
+    Object.assign(g, { cells, cx: sx / cells, cy: sy / cells, terr, coastalFrac: coastal / ids.length, temp: temp / cells, lakeShore });
+    return g;
+  });
+  {
+    const used = new Set(), featureUse = new Map();
+    for (const g of regions) {
+      const dx = g.cx / W - 0.5, dy = g.cy / H - 0.5;
+      let dir;
+      if (Math.abs(dx) < 0.11 && Math.abs(dy) < 0.11) dir = 'Central';
+      else {
+        const ang = Math.atan2(dy, dx) * 180 / Math.PI; // 0 = east, 90 = south
+        const dirs = ['Eastern', 'Southeastern', 'Southern', 'Southwestern', 'Western', 'Northwestern', 'Northern', 'Northeastern'];
+        dir = dirs[((Math.round(ang / 45) % 8) + 8) % 8];
+      }
+      const f = k => g.terr[k] / g.cells;
+      const scores = [
+        [f(T.MOUNTAIN) * 3 + f(T.PEAK) * 3 + f(T.HILLS) * 1.2, ['Ranges', 'Highlands', 'Uplands']],
+        [f(T.DESERT) * 2.2 + f(T.DRY) * 0.8, ['Drylands', 'High Plains', 'Mesa Country']],
+        [g.coastalFrac * 0.9 * (g.temp > 0.55 ? 0.6 : 1), ['Seaboard', 'Coast', 'Shore']],
+        [(f(T.WETLAND) * 3 + g.coastalFrac * 0.3) * (g.temp > 0.55 && !/North/.test(dir) ? 1.3 : 0), ['Lowlands', 'Gulf Country', 'Delta']],
+        [f(T.PLAINS) * 1.1 + f(T.DRY) * 0.3, ['Plains', 'Prairie', 'Heartland']],
+        [f(T.FOREST) * 1.2 + f(T.HILLS) * 0.3, ['Woodlands', 'Pinelands', 'Timberlands']],
+        [(g.lakeShore / g.cells) * 25, ['Lakes', 'Lake Country', 'Waters']],
+      ].map(([sc, words]) => [sc * Math.pow(0.5, featureUse.get(words[0]) || 0), words]).sort((a, b) => b[0] - a[0]);
+      featureUse.set(scores[0][1][0], (featureUse.get(scores[0][1][0]) || 0) + 1);
+      let name = null;
+      for (const [, words] of scores) { for (const w of words) { const n = `${dir} ${w}`; if (!used.has(n)) { name = n; break; } } if (name) break; }
+      used.add(name); g.name = name;
+      g.flavor = dir === 'Central' ? 'plains' : (/Northern|Northeastern/.test(dir) ? 'lakes' : /Eastern|Southeastern/.test(dir) ? 'seaboard' : /Southern|Southwestern/.test(dir) ? 'gulf' : 'plains');
+      if (dir === 'Northeastern' || dir === 'Eastern') g.flavor = 'seaboard';
+    }
+  }
+
+  /* --- 10. state names, codes, capitals --- */
+  const usedNames = new Set(), usedCodes = new Set('AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC PR GU US'.split(' '));
+  const flavorKeys = Object.keys(FLAVORS);
+  const COUNTRIES = ['albania','algeria','armenia','australia','austria','bolivia','bulgaria','cambodia','colombia','croatia','estonia','ethiopia','gambia','india','indonesia','latvia','liberia','libya','lithuania','macedonia','malaysia','mauritania','micronesia','mongolia','namibia','nigeria','romania','russia','serbia','slovakia','slovenia','somalia','syria','tanzania','tunisia','zambia','catalonia','bavaria','moravia','valencia','andalusia','caledonia','arcadia','columbia','virginia','georgia','california','pennsylvania'];
+  let countryName;
+  for (let t = 0; t < 100; t++) {
+    const pk = a => a[Math.floor(rnd() * a.length)];
+    const root = pk(['Alb','Cor','Ver','Mer','Sel','Val','Ard','Bel','Cal','Dor','Lor','Tav','Ost','Ren','Sar','Mar','Hal','Ner','Avel','Eld','Sol','Tor','Kel','Wen']) + pk(['en','ar','or','an','il','er','on','und','eth']) ;
+    const nm = root + 'ia';
+    if (!COUNTRIES.includes(nm.toLowerCase()) && nameOk(nm, usedNames)) { countryName = 'United States of ' + nm; usedNames.add(nm.toLowerCase()); break; }
+  }
+  countryName = countryName || 'United States of Avelonia';
+  for (const s of states) {
+    const fl = rnd() < 0.78 ? regions[s.region].flavor : flavorKeys[Math.floor(rnd() * 4)];
+    let nm = makeName(rnd, fl, usedNames);
+    if (rnd() < 0.07) nm = 'New ' + nm;
+    s.name = nm; s.flavor = fl;
+    const letters = nm.replace(/^New /, 'N').toUpperCase().replace(/[^A-Z]/g, '');
+    let code = null;
+    for (let k = 1; k < letters.length && !code; k++) { const c = letters[0] + letters[k]; if (!usedCodes.has(c)) code = c; }
+    for (let k = 0; !code; k++) { const c = letters[0] + String.fromCharCode(65 + k); if (!usedCodes.has(c)) code = c; }
+    usedCodes.add(code); s.code = code;
+  }
+
+  /* --- 11. population, urbanisation --- */
+  const TOTAL_POP = 331_000_000, MIN_POP = 580_000, MAX_POP = 39_500_000;
+  const gauss = () => { let u = 0, v = 0; while (!u) u = rnd(); while (!v) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  const metroOrder = states.slice().sort((a, b) => (b.attract * (b.coastal ? 1.5 : 1)) - (a.attract * (a.coastal ? 1.5 : 1))).slice(0, 9).map(s => s.id);
+  let raw = states.map(s => s.attract * Math.exp(gauss() * 0.5) * (metroOrder.includes(s.id) && rnd() < 0.7 ? 1.9 : 1));
+  let pops = raw.map(r => r / raw.reduce((a, b) => a + b, 0) * TOTAL_POP);
+  for (let it = 0; it < 12; it++) {
+    const fixedLo = pops.map(p => p < MIN_POP), fixedHi = pops.map(p => p > MAX_POP);
+    pops = pops.map((p, i) => fixedLo[i] ? MIN_POP * (1 + i % 7 * 0.03) : fixedHi[i] ? MAX_POP * (1 - i % 5 * 0.02) : p);
+    const fixedSum = pops.reduce((a, p, i) => a + (fixedLo[i] || fixedHi[i] ? p : 0), 0);
+    const freeSum = pops.reduce((a, p, i) => a + (fixedLo[i] || fixedHi[i] ? 0 : p), 0);
+    const k = (TOTAL_POP - fixedSum) / freeSum;
+    pops = pops.map((p, i) => fixedLo[i] || fixedHi[i] ? p : p * k);
+  }
+  const SQMI_TOTAL = 3_120_000;
+  states.forEach((s, i) => {
+    s.pop = Math.round(pops[i] / 1000) * 1000;
+    s.area = Math.round(s.cells / landCount * SQMI_TOTAL / 10) * 10;
+    s.density = s.pop / s.area;
+  });
+  const densRank = states.slice().sort((a, b) => a.density - b.density).map(s => s.id);
+  states.forEach(s => {
+    const dr = densRank.indexOf(s.id) / (NSTATES - 1);
+    s.urban = clamp(0.36 + 0.5 * dr + (s.coastal ? 0.06 : 0) + (rnd() - 0.5) * 0.08, 0.3, 0.95);
+  });
+
+  /* --- 12. economy and communities --- */
+  for (const s of states) {
+    const sh = k => s.terr[k] / s.cells, u = s.urban, warm = clamp((s.temp - 0.35) * 1.6, 0, 1);
+    const ec = [
+      (sh(T.PLAINS) * 1.3 + sh(T.DRY) * 0.9 + sh(T.WETLAND) * 0.3 + 0.05) * (1.3 - u) * 1.6,
+      (0.25 + Math.min(1, s.majorRiver / s.cells * 30) * 0.6 + Math.min(1, s.lakeShore / s.cells * 20) * 0.6 + (s.temp < 0.6 ? 0.2 : 0) + sh(T.HILLS) * 0.4) * (0.55 + u * 0.5),
+      sh(T.MOUNTAIN) * 1.6 + sh(T.PEAK) + sh(T.HILLS) * 0.9 + sh(T.DESERT) * 1.3 + sh(T.DRY) * 0.35 + rnd() * 0.22,
+      u * u * 0.85 + (s.coastal ? 0.12 : 0),
+      (s.coastal ? 0.2 : 0) + (sh(T.MOUNTAIN) + sh(T.PEAK)) * 0.6 + warm * 0.3 * (s.coastal ? 1 : 0.4) + sh(T.FOREST) * 0.12 + rnd() * 0.12,
+    ].map(v => Math.pow(Math.max(v, 0.01), 1.35));
+    const econ = largestRemainder(ec, 100);
+    s.economy = {}; SECTORS.forEach((sec, k) => s.economy[sec.key] = econ[k]);
+    const E = s.economy, coastShare = Math.min(1, s.coastCells / Math.sqrt(s.cells) / 1.5);
+    const cm = [
+      s.coastal ? Math.pow(u, 3) * (E.services / 100 + 0.2) * (0.4 + coastShare) * 1.25 : Math.pow(u, 3) * 0.05,
+      E.farm / 100 * 1.6 * (1 - u * 0.5),
+      E.industry / 100 * 1.5,
+      (sh(T.MOUNTAIN) + sh(T.PEAK) + sh(T.HILLS) * 0.5 + sh(T.DESERT) + sh(T.DRY) * 0.7) * (1.1 - u) * 1.3,
+      Math.max(0, s.temp - 0.4) * 2.4 * u * (0.7 + rnd() * 0.6),
+      Math.max(0, s.temp - 0.5) * 2.6 * (sh(T.WETLAND) * 3 + (s.coastal ? 0.3 : 0) + Math.min(1, s.majorRiver / s.cells * 30) * 0.8) * (1 - u * 0.55),
+      0.03 + u * 0.12 + E.services / 100 * 0.15 + rnd() * 0.07,
+      (sh(T.FOREST) + sh(T.HILLS) * 0.8 + sh(T.MOUNTAIN) * 0.3) * (E.energy / 100 + 0.3) * (1 - u * 0.7) * 1.3,
+    ].map(v => Math.pow(Math.max(v, 0), 1.5));
+    let sum = cm.reduce((a, b) => a + b, 0) || 1;
+    const kept = cm.map(v => v / sum >= 0.045 ? v : 0);
+    const comm = largestRemainder(kept, 100);
+    s.communities = {}; COMMUNITIES.forEach((c, k) => s.communities[c.key] = comm[k]);
+    s.topCommunity = COMMUNITIES.reduce((b, c) => s.communities[c.key] > s.communities[b.key] ? c : b).key;
+    s.topSector = SECTORS.reduce((b, c) => E[c.key] > E[b.key] ? c : b).key;
+  }
+
+  /* --- 13. capitals and the federal city --- */
+  const used2 = new Set(usedNames);
+  for (const s of states) {
+    let best = -1, bv = -1;
+    const useInterior = rnd() < 0.4;
+    for (let i = 0; i < N; i++) {
+      if (owner[i] !== s.id) continue;
+      const x = i % W + 0.5, y = ((i / W) | 0) + 0.5;
+      let v = useInterior ? attract[i] / (1 + Math.hypot(x - s.cx, y - s.cy) * 0.15) : attract[i] * (1 + (river[i] ? 0.3 : 0));
+      if (coastDist[i] === 0) v = 0;
+      if (v > bv) { bv = v; best = i; }
+    }
+    s.capCell = best;
+    const port = s.coastal && rnd() < 0.12;
+    const sfx = !port && rnd() < 0.18 ? ' City' : '';
+    s.capital = (port ? 'Port ' : '') + makeName(rnd, s.flavor, used2, { max: 10 }) + sfx;
+  }
+  const regionPop = regions.map(g => g.states.reduce((a, id) => a + states[id].pop, 0));
+  regions.forEach((g, r) => { g.pop = regionPop[r]; });
+  let fedRegion = 0; regionPop.forEach((p, r) => { if (p > regionPop[fedRegion]) fedRegion = r; });
+  let fedCell = -1, fv = -1;
+  for (let i = 0; i < N; i++) {
+    if (owner[i] < 0 || states[owner[i]].region !== fedRegion || coastDist[i] !== 1) continue;
+    const s = states[owner[i]];
+    if (Math.abs(i - s.capCell) < 2) continue;
+    const v = attract[i] * (river[i] ? 1.6 : 1);
+    if (v > fv) { fv = v; fedCell = i; }
+  }
+  if (fedCell < 0) fedCell = states[regionStates[fedRegion][0]].capCell;
+  const federal = { cell: fedCell, name: makeName(rnd, regions[fedRegion].flavor, used2, { max: 9 }), electors: 3, inState: owner[fedCell] };
+
+  /* --- 14. apportionment (Huntington–Hill) --- */
+  const seats = states.map(() => 1);
+  { const hp = []; for (let k = 0; k < 435 - NSTATES; k++) {
+      let best = 0, bv = -1;
+      states.forEach((s, i) => { const v = s.pop / Math.sqrt(seats[i] * (seats[i] + 1)); if (v > bv) { bv = v; best = i; } });
+      seats[best]++;
+  } }
+  states.forEach((s, i) => { s.seats = seats[i]; s.ev = seats[i] + 2; });
+
+  /* --- package --- */
+  let bx0 = W, by0 = H, bx1 = 0, by1 = 0;
+  for (let i = 0; i < N; i++) if (land[i]) { const x = i % W, y = (i / W) | 0; bx0 = Math.min(bx0, x); by0 = Math.min(by0, y); bx1 = Math.max(bx1, x + 1); by1 = Math.max(by1, y + 1); }
+  const bbox = { x0: Math.max(0, bx0 - 3), y0: Math.max(0, by0 - 3), x1: Math.min(W, bx1 + 3), y1: Math.min(H, by1 + 3) };
+  const world = {
+    seed: String(seedStr), countryName, states, regions, federal, bbox,
+    grid: { land, lake, ter, owner, elev, river, down, acc, coastDist, waterDist, rThr },
+  };
+  for (const s of states) { s.neighborList = [...s.neighbors.keys()].filter(o => o !== s.id && states[o]); delete s.share; }
+  return world;
+}
+
+/* =====================================================================
+   GEOMETRY: smoothed outlines from the cell grid
+   ===================================================================== */
+function buildGeometry(world) {
+  const { owner, land } = world.grid;
+  const VW = W + 1;
+  const keyAt = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? -1 : owner[idx(x, y)];
+  // fixed vertices: where 3+ owners meet, or diagonal pinch points
+  const fixed = new Uint8Array(VW * (H + 1));
+  for (let vy = 0; vy <= H; vy++) for (let vx = 0; vx <= W; vx++) {
+    const a = keyAt(vx - 1, vy - 1), b = keyAt(vx, vy - 1), c = keyAt(vx - 1, vy), d = keyAt(vx, vy);
+    const set = new Set([a, b, c, d]);
+    if (set.size >= 3 || (set.size === 2 && a === d && b === c)) fixed[vy * VW + vx] = 1;
+  }
+  function loopsFor(keyFn, keyCount) {
+    // directed edges, cell interior on the right (clockwise in screen space)
+    const out = Array.from({ length: keyCount }, () => new Map());
+    const addEdge = (k, x1, y1, x2, y2) => {
+      const v1 = y1 * VW + x1, m = out[k];
+      if (!m.has(v1)) m.set(v1, []);
+      m.get(v1).push({ to: y2 * VW + x2, dx: x2 - x1, dy: y2 - y1, used: false });
+    };
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const k = keyFn(idx(x, y)); if (k < 0) continue;
+      const nk = (xx, yy) => (xx < 0 || yy < 0 || xx >= W || yy >= H) ? -1 : keyFn(idx(xx, yy));
+      if (nk(x, y - 1) !== k) addEdge(k, x, y, x + 1, y);
+      if (nk(x + 1, y) !== k) addEdge(k, x + 1, y, x + 1, y + 1);
+      if (nk(x, y + 1) !== k) addEdge(k, x + 1, y + 1, x, y + 1);
+      if (nk(x - 1, y) !== k) addEdge(k, x, y + 1, x, y);
+    }
+    const result = [];
+    for (let k = 0; k < keyCount; k++) {
+      const m = out[k], loops = [];
+      for (const [v0, list] of m) for (const e0 of list) {
+        if (e0.used) continue;
+        const loop = [v0]; let e = e0; e.used = true;
+        let guard = 0;
+        while (e.to !== v0 && guard++ < 200000) {
+          loop.push(e.to);
+          const cand = (m.get(e.to) || []).filter(c => !c.used);
+          if (!cand.length) break;
+          // prefer right turn, then straight, then left
+          const rx = -e.dy, ry = e.dx;
+          let next = cand.find(c => c.dx === rx && c.dy === ry) || cand.find(c => c.dx === e.dx && c.dy === e.dy) || cand[0];
+          next.used = true; e = next;
+        }
+        loops.push(loop);
+      }
+      result.push(loops.map(smoothLoop));
+    }
+    return result;
+  }
+  const pt = v => [v % VW, Math.floor(v / VW)];
+  function simplify(points) { // drop collinear interior points of an open polyline
+    if (points.length <= 2) return points;
+    const out = [points[0]];
+    for (let i = 1; i < points.length - 1; i++) {
+      const a = out[out.length - 1], b = points[i], c = points[i + 1];
+      const cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+      if (cross !== 0) out.push(b);
+    }
+    out.push(points[points.length - 1]);
+    return out;
+  }
+  function chaikinOpen(p, iters) {
+    for (let it = 0; it < iters; it++) {
+      if (p.length <= 2) return p;
+      const o = [p[0]], n = p.length;
+      for (let i = 0; i < n - 1; i++) {
+        const a = p[i], b = p[i + 1];
+        if (i > 0) o.push([0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]]);
+        if (i < n - 2) o.push([0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]]);
+      }
+      o.push(p[n - 1]); p = o;
+    }
+    return p;
+  }
+  function chaikinClosed(p, iters) {
+    for (let it = 0; it < iters; it++) {
+      const o = [], n = p.length;
+      for (let i = 0; i < n; i++) {
+        const a = p[i], b = p[(i + 1) % n];
+        o.push([0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]], [0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]]);
+      }
+      p = o;
+    }
+    return p;
+  }
+  function smoothLoop(vs) {
+    const fi = []; vs.forEach((v, i) => { if (fixed[v]) fi.push(i); });
+    if (!fi.length) {
+      // closed loop: drop collinear points, then smooth
+      const pts = vs.map(pt), n = pts.length, keep = [];
+      for (let i = 0; i < n; i++) {
+        const a = pts[(i - 1 + n) % n], b = pts[i], c = pts[(i + 1) % n];
+        if ((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) !== 0) keep.push(b);
+      }
+      return chaikinClosed(keep.length >= 3 ? keep : pts, 3);
+    }
+    const start = fi[0], rot = vs.slice(start).concat(vs.slice(0, start));
+    const fixedIdx = []; rot.forEach((v, i) => { if (fixed[v]) fixedIdx.push(i); });
+    fixedIdx.push(rot.length);
+    const out = [];
+    for (let s = 0; s < fixedIdx.length - 1; s++) {
+      const seg = []; for (let i = fixedIdx[s]; i <= fixedIdx[s + 1]; i++) seg.push(pt(rot[i % rot.length]));
+      const sm = chaikinOpen(simplify(seg), 3);
+      for (let i = 0; i < sm.length - 1; i++) out.push(sm[i]);
+    }
+    return out;
+  }
+  const toPath = loops => { const p = new Path2D(); for (const l of loops) { if (l.length < 2) continue; p.moveTo(l[0][0], l[0][1]); for (let i = 1; i < l.length; i++) p.lineTo(l[i][0], l[i][1]); p.closePath(); } return p; };
+  const stateLoops = loopsFor(i => owner[i], world.states.length);
+  const regionLoops = loopsFor(i => owner[i] < 0 ? -1 : world.states[owner[i]].region, world.regions.length);
+  const landLoops = loopsFor(i => land[i] ? 0 : -1, 1);
+  const geo = {
+    statePaths: stateLoops.map(toPath),
+    regionPaths: regionLoops.map(toPath),
+    landPath: toPath(landLoops[0]),
+  };
+  // rivers as smoothed polylines
+  const { river, down } = world.grid;
+  const ups = new Int32Array(N);
+  for (let i = 0; i < N; i++) if (river[i] && down[i] >= 0 && river[down[i]]) ups[down[i]]++;
+  const visited = new Uint8Array(N), rivers = [];
+  const starts = []; for (let i = 0; i < N; i++) if (river[i] && ups[i] === 0) starts.push(i);
+  for (const s0 of starts) {
+    let c = s0, cur = [[c % W + 0.5, ((c / W) | 0) + 0.5]], cls = river[c];
+    while (true) {
+      visited[c] = 1;
+      const d = down[c];
+      if (d < 0) break;
+      const p = [d % W + 0.5, ((d / W) | 0) + 0.5];
+      if (!world.grid.land[d]) { cur.push(p); break; }
+      cur.push(p);
+      if (visited[d]) break;
+      if (river[d] !== cls) { rivers.push({ cls, pts: chaikinOpen(cur, 2) }); cur = [p]; cls = river[d]; }
+      c = d;
+    }
+    if (cur.length > 1) rivers.push({ cls, pts: chaikinOpen(cur, 2) });
+  }
+  geo.rivers = [1, 2, 3].map(cls => { const p = new Path2D(); for (const r of rivers) if (r.cls === cls) { p.moveTo(r.pts[0][0], r.pts[0][1]); for (let i = 1; i < r.pts.length; i++) p.lineTo(r.pts[i][0], r.pts[i][1]); } return p; });
+
+  // label anchor = the interior cell furthest from the state's edge
+  const dist = new Int32Array(N).fill(1e9), q = [];
+  for (let i = 0; i < N; i++) {
+    const o = owner[i]; if (o < 0) continue;
+    const x = i % W, y = (i / W) | 0;
+    for (const [ox, oy] of N4) { if (keyAt(x + ox, y + oy) !== o) { dist[i] = 0; q.push(i); break; } }
+  }
+  for (let h = 0; h < q.length; h++) {
+    const c = q[h], x = c % W, y = (c / W) | 0;
+    for (const [ox, oy] of N4) {
+      const xx = x + ox, yy = y + oy; if (keyAt(xx, yy) !== owner[c]) continue;
+      const j = idx(xx, yy); if (dist[j] > dist[c] + 1) { dist[j] = dist[c] + 1; q.push(j); }
+    }
+  }
+  for (const s of world.states) {
+    let best = s.seedCell, bv = -1;
+    for (let i = 0; i < N; i++) if (owner[i] === s.id) {
+      const x = i % W + 0.5, y = ((i / W) | 0) + 0.5;
+      const v = dist[i] - Math.hypot(x - s.cx, y - s.cy) * 0.04;
+      if (v > bv) { bv = v; best = i; }
+    }
+    s.lx = best % W + 0.5; s.ly = ((best / W) | 0) + 0.5; s.lr = dist[best] + 0.5;
+  }
+  return geo;
+}
+
+/* ---------- raster layers (cell-resolution images, drawn smoothed) ---------- */
+function makeCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function buildRasters(world) {
+  const { land, ter, elev, waterDist, lake } = world.grid;
+  const terrain = makeCanvas(W, H), tctx = terrain.getContext('2d'), timg = tctx.createImageData(W, H);
+  const ocean = makeCanvas(W, H), octx = ocean.getContext('2d'), oimg = octx.createImageData(W, H);
+  const shade = makeCanvas(W, H), sctx = shade.getContext('2d'), simg = sctx.createImageData(W, H);
+  const e = i => land[i] ? Math.max(0, elev[i]) : 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = idx(x, y), p = i * 4;
+    const col = TERRAIN[ter[i]].color;
+    timg.data[p] = col[0]; timg.data[p + 1] = col[1]; timg.data[p + 2] = col[2]; timg.data[p + 3] = 255;
+    // ocean: shallow near the coast, deeper away
+    const wd = land[i] ? 0 : waterDist[i];
+    const t = lake[i] ? 0.25 : clamp(wd / 14, 0, 1);
+    oimg.data[p] = 96 - 54 * t; oimg.data[p + 1] = 152 - 62 * t; oimg.data[p + 2] = 186 - 58 * t; oimg.data[p + 3] = 255;
+    // hillshade (light from the north-west)
+    const xa = Math.max(0, x - 1), xb = Math.min(W - 1, x + 1), ya = Math.max(0, y - 1), yb = Math.min(H - 1, y + 1);
+    const slope = (e(idx(xa, ya)) - e(idx(xb, yb))) * 2.2 + (e(idx(xa, y)) - e(idx(xb, y))) * 0.8;
+    const v = clamp(0.9 + slope, 0.55, 1.0) * 255;
+    simg.data[p] = v; simg.data[p + 1] = v; simg.data[p + 2] = v; simg.data[p + 3] = 255;
+  }
+  tctx.putImageData(timg, 0, 0); octx.putImageData(oimg, 0, 0); sctx.putImageData(simg, 0, 0);
+  return { terrain, ocean, shade };
+}
+
+/* =====================================================================
+   UI
+   ===================================================================== */
+const MODES = [
+  { key: 'regions', name: 'Regions' },
+  { key: 'terrain', name: 'Terrain' },
+  { key: 'population', name: 'Population' },
+  { key: 'communities', name: 'Communities' },
+  { key: 'economy', name: 'Economy' },
+  { key: 'seats', name: 'Votes' },
+];
+const TABS = [
+  { key: 'state', name: 'State' },
+  { key: 'nation', name: 'Nation' },
+  { key: 'list', name: 'States' },
+  { key: 'game', name: 'Game' },
+];
+const S = { world: null, geo: null, rasters: null, mode: 'regions', tab: 'nation', selected: -1, listSort: 'pop', chronicle: [], view: { z: 1, ox: 0, oy: 0 }, legendCollapsed: typeof window !== 'undefined' && window.matchMedia('(orientation: portrait)').matches, created: null };
+const $ = id => document.getElementById(id);
+const fmtInt = n => n.toLocaleString('en-US');
+const fmtPop = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2) + 'M' : Math.round(n / 1000) + 'K';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200); }
+
+function hexToRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function rgb(a) { return `rgb(${a.map(v => Math.round(clamp(v, 0, 255))).join(',')})`; }
+function mix(a, b, t) { return a.map((v, i) => v + (b[i] - v) * t); }
+function seqColor(t) { // light sand → deep teal-blue
+  const stops = [[247, 236, 205], [214, 200, 140], [140, 176, 150], [72, 132, 160], [36, 70, 120]];
+  t = clamp(t, 0, 1) * (stops.length - 1); const i = Math.min(stops.length - 2, Math.floor(t));
+  return mix(stops[i], stops[i + 1], t - i);
+}
+
+function stateFill(s) {
+  const w = S.world;
+  switch (S.mode) {
+    case 'regions': {
+      const base = hexToRgb(w.regions[s.region].color);
+      const v = s.shadeVariant || 0;
+      return rgb(mix(base, v % 2 ? [255, 255, 255] : [60, 50, 40], [0.0, 0.22, 0.14, 0.36][v]));
+    }
+    case 'population': {
+      const lo = Math.log(500_000), hi = Math.log(40_000_000);
+      return rgb(seqColor((Math.log(s.pop) - lo) / (hi - lo)));
+    }
+    case 'seats': return rgb(seqColor(Math.log(s.ev / 3) / Math.log(60 / 3)));
+    case 'communities': {
+      const c = COMMUNITIES.find(c => c.key === s.topCommunity);
+      return rgb(mix([250, 246, 238], hexToRgb(c.color), clamp(0.35 + s.communities[c.key] / 100, 0.4, 1)));
+    }
+    case 'economy': {
+      const c = SECTORS.find(c => c.key === s.topSector);
+      return rgb(mix([250, 246, 238], hexToRgb(c.color), clamp(0.3 + s.economy[c.key] / 100 * 1.2, 0.4, 1)));
+    }
+  }
+  return '#ccc';
+}
+function assignShadeVariants(world) { // neighbours in the same region get different tints
+  for (const s of world.states) s.shadeVariant = -1;
+  const order = world.states.slice().sort((a, b) => b.neighborList.length - a.neighborList.length);
+  for (const s of order) {
+    const usedV = new Set(s.neighborList.map(o => world.states[o]).filter(o => o.region === s.region).map(o => o.shadeVariant));
+    let v = 0; while (usedV.has(v) && v < 3) v++; s.shadeVariant = v;
+  }
+}
+
+/* ---------- canvas drawing ---------- */
+const canvas = typeof document !== 'undefined' ? $('map') : null;
+let ctx = canvas ? canvas.getContext('2d') : null, cssW = 0, cssH = 0, dpr = 1;
+function resize() {
+  const r = $('mapwrap').getBoundingClientRect();
+  dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  cssW = r.width; cssH = r.height;
+  canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr);
+  draw();
+}
+function landBox() {
+  const bb = S.world.bbox; return { cx: (bb.x0 + bb.x1) / 2, cy: (bb.y0 + bb.y1) / 2, w: bb.x1 - bb.x0, h: bb.y1 - bb.y0 };
+}
+function baseScale() { const b = landBox(); return Math.min(cssW / b.w, cssH / b.h) * 0.98; }
+function viewTransform() {
+  const b = landBox(), s = baseScale() * S.view.z;
+  return { s, ox: cssW / 2 - b.cx * s + S.view.ox, oy: cssH / 2 - b.cy * s + S.view.oy };
+}
+function clampView() {
+  if (!S.world) return;
+  if (S.view.z <= 1) { S.view.z = 1; S.view.ox = 0; S.view.oy = 0; return; }
+  const b = landBox(), s = baseScale() * S.view.z;
+  const mx = b.w * s / 2, my = b.h * s / 2;
+  S.view.ox = clamp(S.view.ox, -mx, mx); S.view.oy = clamp(S.view.oy, -my, my);
+}
+function draw() {
+  if (!S.world || !ctx || !cssW) return;
+  const { s, ox, oy } = viewTransform();
+  const w = S.world, g = S.geo;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#28567b'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(S.rasters.ocean, -0.5, -0.5, W + 1, H + 1);
+  const px = 1 / s; // one css pixel in grid units
+
+  ctx.save(); ctx.clip(g.landPath, 'evenodd');
+  if (S.mode === 'terrain') {
+    ctx.drawImage(S.rasters.terrain, 0, 0, W, H);
+  } else {
+    for (const st of w.states) { ctx.fillStyle = stateFill(st); ctx.fill(g.statePaths[st.id], 'evenodd'); }
+  }
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.globalAlpha = S.mode === 'terrain' ? 1 : 0.75;
+  ctx.drawImage(S.rasters.shade, 0, 0, W, H);
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  // rivers
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const rc = S.mode === 'terrain' ? 'rgba(58,110,160,0.9)' : 'rgba(60,110,155,0.55)';
+  [[0, 0.9], [1, 1.5], [2, 2.4]].forEach(([k, wd]) => { ctx.strokeStyle = rc; ctx.lineWidth = Math.max(wd * px, 0.18 + k * 0.12); ctx.stroke(g.rivers[k]); });
+  ctx.restore();
+
+  // lakes over everything on land
+  // state borders
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = S.mode === 'terrain' ? 'rgba(60,50,40,0.55)' : 'rgba(255,255,255,0.85)';
+  ctx.lineWidth = 1.1 * px;
+  for (const p of g.statePaths) ctx.stroke(p);
+  // region borders
+  ctx.strokeStyle = 'rgba(40,35,30,0.75)'; ctx.lineWidth = 2.2 * px;
+  for (const p of g.regionPaths) ctx.stroke(p);
+  // coast
+  ctx.strokeStyle = 'rgba(25,45,65,0.8)'; ctx.lineWidth = 1.2 * px; ctx.stroke(g.landPath);
+  // selection
+  if (S.selected >= 0) {
+    const p = g.statePaths[S.selected];
+    ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 6 * px; ctx.stroke(p);
+    ctx.strokeStyle = '#b8572f'; ctx.lineWidth = 3 * px; ctx.stroke(p);
+  }
+
+  // markers + labels in screen space
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const toScr = (gx, gy) => [gx * s + ox, gy * s + oy];
+  for (const st of w.states) {
+    const c = st.capCell, [x, y] = toScr(c % W + 0.5, ((c / W) | 0) + 0.5);
+    ctx.beginPath(); ctx.arc(x, y, 2.6, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.lineWidth = 1.2; ctx.strokeStyle = '#333'; ctx.stroke();
+  }
+  { // federal city star
+    const c = w.federal.cell, [x, y] = toScr(c % W + 0.5, ((c / W) | 0) + 0.5);
+    star(x, y, 7, 3); ctx.fillStyle = '#b8572f'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff'; ctx.stroke();
+  }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const st of w.states) {
+    const [x, y] = toScr(st.lx, st.ly), room = st.lr * s * 2;
+    let text, sz;
+    ctx.font = `600 13px -apple-system, Helvetica, Arial, sans-serif`;
+    const full = st.name;
+    const fullW = ctx.measureText(full).width;
+    if (room > fullW * 1.05 && room > 60) { text = full; sz = 13; }
+    else if (room > 16) { text = st.code; sz = 12; }
+    else if (S.selected === st.id) { text = st.code; sz = 12; }
+    else continue;
+    let sub = null;
+    if (S.mode === 'seats') sub = `${st.ev} EV`;
+    else if (S.mode === 'population') sub = fmtPop(st.pop);
+    ctx.font = `600 ${sz}px -apple-system, Helvetica, Arial, sans-serif`;
+    const yy = sub ? y - 6 : y;
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,253,248,0.9)'; ctx.strokeText(text, x, yy);
+    ctx.fillStyle = '#1f2328'; ctx.fillText(text, x, yy);
+    if (sub) { ctx.font = `500 11px -apple-system, Helvetica, Arial, sans-serif`; ctx.strokeText(sub, x, y + 7); ctx.fillStyle = '#333'; ctx.fillText(sub, x, y + 7); }
+  }
+  function star(x, y, R, r) {
+    ctx.beginPath();
+    for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r : R; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+    ctx.closePath();
+  }
+}
+
+/* ---------- touch / pointer input ---------- */
+const pointers = new Map(); let gesture = null;
+function cellAt(clientX, clientY) {
+  const r = canvas.getBoundingClientRect(), { s, ox, oy } = viewTransform();
+  const gx = (clientX - r.left - ox) / s, gy = (clientY - r.top - oy) / s;
+  const x = Math.floor(gx), y = Math.floor(gy);
+  if (x < 0 || y < 0 || x >= W || y >= H) return -1;
+  let o = S.world.grid.owner[idx(x, y)];
+  if (o >= 0) return o;
+  // forgiving taps: look a couple of cells around
+  let best = -1, bd = 1e9;
+  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+    const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+    const oo = S.world.grid.owner[idx(xx, yy)]; if (oo >= 0 && dx * dx + dy * dy < bd) { bd = dx * dx + dy * dy; best = oo; }
+  }
+  return best;
+}
+function setupInput() {
+  canvas.addEventListener('pointerdown', e => {
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
+    if (pointers.size === 1) gesture = { type: 'tap', moved: 0, t: Date.now() };
+    else if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      gesture = { type: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y), z0: S.view.z, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, ox0: S.view.ox, oy0: S.view.oy };
+    }
+  });
+  canvas.addEventListener('pointermove', e => {
+    const p = pointers.get(e.pointerId); if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+    if (!gesture) return;
+    if (gesture.type === 'tap' || gesture.type === 'pan') {
+      gesture.moved += Math.abs(dx) + Math.abs(dy);
+      if (gesture.moved > 10) gesture.type = 'pan';
+      if (gesture.type === 'pan' && S.view.z > 1) { S.view.ox += dx; S.view.oy += dy; clampView(); requestDraw(); }
+    } else if (gesture.type === 'pinch' && pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      const rr = canvas.getBoundingClientRect();
+      zoomAbout(clamp(gesture.z0 * d / gesture.d0, 1, 8), mx - rr.left, my - rr.top);
+      S.view.ox += mx - gesture.mx; S.view.oy += my - gesture.my; gesture.mx = mx; gesture.my = my;
+      clampView(); requestDraw();
+    }
+  });
+  const end = e => {
+    const p = pointers.get(e.pointerId); pointers.delete(e.pointerId);
+    if (gesture && gesture.type === 'tap' && p && pointers.size === 0) {
+      const sid = cellAt(e.clientX, e.clientY);
+      selectState(sid, true);
+    }
+    if (pointers.size === 0) gesture = null;
+    else if (gesture && gesture.type === 'pinch') gesture = { type: 'pan', moved: 99 };
+  };
+  canvas.addEventListener('pointerup', end);
+  canvas.addEventListener('pointercancel', e => { pointers.delete(e.pointerId); if (!pointers.size) gesture = null; });
+  $('zin').onclick = () => { zoomAbout(clamp(S.view.z * 1.5, 1, 8), cssW / 2, cssH / 2); clampView(); draw(); };
+  $('zout').onclick = () => { zoomAbout(clamp(S.view.z / 1.5, 1, 8), cssW / 2, cssH / 2); clampView(); draw(); };
+  $('zreset').onclick = () => { S.view = { z: 1, ox: 0, oy: 0 }; clampView(); draw(); };
+  window.addEventListener('resize', () => { clampView(); resize(); });
+}
+function zoomAbout(z, sx, sy) { // sx, sy in canvas css pixels
+  const before = viewTransform(), gx = (sx - before.ox) / before.s, gy = (sy - before.oy) / before.s;
+  S.view.z = z;
+  const after = viewTransform();
+  S.view.ox += (sx - after.ox) - gx * after.s; S.view.oy += (sy - after.oy) - gy * after.s;
+}
+let drawQueued = false;
+function requestDraw() { if (drawQueued) return; drawQueued = true; requestAnimationFrame(() => { drawQueued = false; draw(); }); }
+function zoomToState(sid) {
+  const st = S.world.states[sid]; if (!st) return;
+  const target = clamp(Math.sqrt(1600 / st.cells), 1, 4);
+  if (S.view.z < target) {
+    S.view.z = target;
+    const b = landBox(), s = baseScale() * S.view.z;
+    S.view.ox = -(st.lx - b.cx) * s; S.view.oy = -(st.ly - b.cy) * s;
+    clampView();
+  }
+}
+
+/* ---------- panels ---------- */
+function renderHeader() {
+  $('country').textContent = S.world ? `${S.world.countryName} · seed ${S.world.seed}` : '';
+  $('modes').innerHTML = MODES.map(m => `<button class="small ${S.mode === m.key ? 'on' : ''}" data-mode="${m.key}">${m.name}</button>`).join('');
+  $('tabs').innerHTML = TABS.map(t => `<button class="${S.tab === t.key ? 'on' : ''}" data-tab="${t.key}">${t.name}</button>`).join('');
+}
+function bars(obj, defs) {
+  return defs.filter(d => obj[d.key] > 0).sort((a, b) => obj[b.key] - obj[a.key]).map(d => `
+    <div class="bar"><span class="lbl">${esc(d.name)}</span><span class="track"><span class="fill" style="display:block;width:${obj[d.key]}%;background:${d.color}"></span></span><span class="val">${obj[d.key]}%</span></div>`).join('');
+}
+function renderLegend() {
+  const L = $('legend'), w = S.world; if (!w) return;
+  let title = '', rows = '';
+  const row = (c, t) => `<div class="row"><span class="sw" style="background:${c}"></span>${esc(t)}</div>`;
+  switch (S.mode) {
+    case 'regions': title = 'Regions'; rows = w.regions.map(g => row(g.color, `${g.name} (${g.states.length})`)).join(''); break;
+    case 'terrain': title = 'Terrain'; rows = TERRAIN.filter((_, k) => k >= 2).map(t => row(rgb(t.color), t.name)).join('') + row('rgb(58,110,160)', 'Rivers'); break;
+    case 'population': title = 'Population'; rows = [[0.6e6, '0.6M'], [2e6, '2M'], [5e6, '5M'], [12e6, '12M'], [35e6, '35M']].map(([p, t]) => row(rgb(seqColor((Math.log(p) - Math.log(5e5)) / (Math.log(4e7) - Math.log(5e5)))), t)).join(''); break;
+    case 'seats': title = 'Electoral votes'; rows = [3, 6, 12, 25, 50].map(v => row(rgb(seqColor(Math.log(v / 3) / Math.log(20))), `${v} EV`)).join(''); break;
+    case 'communities': title = 'Largest community'; rows = COMMUNITIES.map(c => row(c.color, c.name)).join(''); break;
+    case 'economy': title = 'Largest sector'; rows = SECTORS.map(c => row(c.color, c.name)).join(''); break;
+  }
+  rows += `<div class="row"><span class="sw" style="background:#fff;border-radius:50%"></span>State capital</div><div class="row"><span style="color:#b8572f;font-size:15px;width:14px;text-align:center">★</span>Federal City of ${esc(w.federal.name)}</div>`;
+  L.innerHTML = `<div class="title">${title} <span class="note">(tap to ${S.legendCollapsed ? 'show' : 'hide'})</span></div><div class="body">${rows}</div>`;
+  L.classList.toggle('collapsed', S.legendCollapsed);
+}
+function terrainSummary(st) {
+  const counts = st.terr.map((n, k) => [n, k]).filter(([n, k]) => k >= 2 && n > 0).sort((a, b) => b[0] - a[0]);
+  const tot = counts.reduce((a, [n]) => a + n, 0);
+  return counts.slice(0, 4).map(([n, k]) => `${TERRAIN[k].name} ${Math.round(n / tot * 100)}%`).join(' · ');
+}
+function renderPanel() {
+  const P = $('panel'), w = S.world; if (!w) { P.innerHTML = ''; return; }
+  if (S.tab === 'state') {
+    const st = w.states[S.selected];
+    if (!st) { P.innerHTML = `<div class="empty">Tap a state on the map, or pick one from the States list.</div>`; return; }
+    const g = w.regions[st.region];
+    const rankPop = w.states.slice().sort((a, b) => b.pop - a.pop).findIndex(s => s.id === st.id) + 1;
+    const rankArea = w.states.slice().sort((a, b) => b.area - a.area).findIndex(s => s.id === st.id) + 1;
+    const fedHere = w.federal.inState === st.id;
+    P.innerHTML = `
+      <h2>${esc(st.name)} <span class="sub">(${st.code})</span></h2>
+      <div class="sub"><span class="dot" style="background:${g.color}"></span>${esc(g.name)} · capital ${esc(st.capital)}</div>
+      <div class="stats">
+        <div class="stat"><b>${fmtPop(st.pop)}</b><span>Population · #${rankPop} of 50</span></div>
+        <div class="stat"><b>${fmtInt(st.area)} mi²</b><span>Area · #${rankArea} of 50</span></div>
+        <div class="stat"><b>${st.seats}</b><span>House seats</span></div>
+        <div class="stat"><b>${st.ev}</b><span>Electoral votes</span></div>
+        <div class="stat"><b>${Math.round(st.density)}/mi²</b><span>Density</span></div>
+        <div class="stat"><b>${Math.round(st.urban * 100)}%</b><span>Urban</span></div>
+      </div>
+      <h3>Land</h3>
+      <div>${st.coastal ? 'Coastal state' : 'Inland state'}${st.lakeShore > 4 ? ' · lake shore' : ''}${st.majorRiver > 0 ? ' · on a major river' : ''}${fedHere ? ` · contains the Federal City of ${esc(w.federal.name)}` : ''}</div>
+      <div class="note" style="margin-top:4px">${terrainSummary(st)}</div>
+      <h3>Communities</h3>${bars(st.communities, COMMUNITIES)}
+      <h3>Economy</h3>${bars(st.economy, SECTORS)}
+      <h3>Neighbours</h3>
+      <div class="chips">${st.neighborList.map(o => w.states[o]).sort((a, b) => a.name.localeCompare(b.name)).map(n => `<span class="chip" data-sel="${n.id}">${esc(n.name)}</span>`).join('') || '<span class="note">None (island state)</span>'}</div>
+      <h3>Coming in the next stage</h3>
+      <div class="note">Governor, legislature, party support and the six gauges (Happiness, Wealth, Health, Education, Safety, Trust).</div>`;
+  } else if (S.tab === 'nation') {
+    const pop = w.states.reduce((a, s) => a + s.pop, 0), area = w.states.reduce((a, s) => a + s.area, 0);
+    const byPop = w.states.slice().sort((a, b) => b.pop - a.pop);
+    const coastal = w.states.filter(s => s.coastal).length;
+    P.innerHTML = `
+      <h2>${esc(w.countryName)}</h2>
+      <div class="sub">50 states · 7 regions · Federal City of ${esc(w.federal.name)}</div>
+      <div class="stats">
+        <div class="stat"><b>${fmtPop(pop)}</b><span>Population</span></div>
+        <div class="stat"><b>${(area / 1e6).toFixed(2)}M mi²</b><span>Land area</span></div>
+        <div class="stat"><b>435</b><span>House seats</span></div>
+        <div class="stat"><b>538</b><span>Electoral votes (270 to win)</span></div>
+        <div class="stat"><b>${coastal} / ${50 - coastal}</b><span>Coastal / inland states</span></div>
+        <div class="stat"><b>${byPop[0].seats} – ${byPop[49].seats}</b><span>House seats per state</span></div>
+      </div>
+      <h3>Regions</h3>
+      <table><tr><th>Region</th><th class="n">States</th><th class="n">Pop.</th><th class="n">EV</th></tr>
+      ${w.regions.map(g => `<tr><td><span class="dot" style="background:${g.color}"></span>${esc(g.name)}</td><td class="n">${g.states.length}</td><td class="n">${fmtPop(g.pop)}</td><td class="n">${g.states.reduce((a, id) => a + w.states[id].ev, 0)}</td></tr>`).join('')}
+      </table>
+      <div class="note" style="margin-top:4px">The Federal City's 3 electoral votes are counted separately: 535 from the states + 3 = 538.</div>
+      <h3>Largest and smallest</h3>
+      <table>${[...byPop.slice(0, 3), ...byPop.slice(-3)].map(s => `<tr class="pick" data-sel="${s.id}"><td>${esc(s.name)}</td><td class="n">${fmtPop(s.pop)}</td><td class="n">${s.seats} seats</td></tr>`).join('')}</table>
+      <h3>Communities nationwide</h3>
+      ${bars(nationalMix(w, 'communities', COMMUNITIES), COMMUNITIES)}
+      <h3>Economy nationwide</h3>
+      ${bars(nationalMix(w, 'economy', SECTORS), SECTORS)}`;
+  } else if (S.tab === 'list') {
+    const sorts = { pop: ['Population', (a, b) => b.pop - a.pop], name: ['Name', (a, b) => a.name.localeCompare(b.name)], area: ['Area', (a, b) => b.area - a.area], region: ['Region', (a, b) => a.region - b.region || b.pop - a.pop] };
+    const list = w.states.slice().sort(sorts[S.listSort][1]);
+    P.innerHTML = `<div class="sortbar">${Object.entries(sorts).map(([k, [n]]) => `<button class="small ${S.listSort === k ? 'on' : ''}" data-sort="${k}">${n}</button>`).join('')}</div>
+      <table><tr><th>State</th><th class="n">Pop.</th><th class="n">Seats</th><th class="n">EV</th></tr>
+      ${list.map(s => `<tr class="pick ${S.selected === s.id ? 'sel' : ''}" data-sel="${s.id}"><td><span class="dot" style="background:${w.regions[s.region].color}"></span>${esc(s.name)} <span class="note">${s.code}</span></td><td class="n">${fmtPop(s.pop)}</td><td class="n">${s.seats}</td><td class="n">${s.ev}</td></tr>`).join('')}
+      </table>`;
+  } else if (S.tab === 'game') {
+    P.innerHTML = `
+      <h3 style="margin-top:4px">New map</h3>
+      <div class="row2"><input type="text" id="seedIn" placeholder="Seed (leave blank for random)" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+      <div class="row2"><button class="primary" id="newMap">Generate new continent</button></div>
+      <div class="note">The same seed always makes the same continent. Current seed: <b>${esc(w.seed)}</b></div>
+      <h3>Save</h3>
+      <div class="row2"><button id="copySave">Copy full save</button><button id="showSave">Show save text</button></div>
+      <div id="saveBox"></div>
+      <h3>Load a save</h3>
+      <textarea id="loadIn" rows="4" placeholder="Paste a save here"></textarea>
+      <div class="row2"><button id="loadBtn">Load</button></div>
+      <h3>Chronicle</h3>
+      ${S.chronicle.length ? S.chronicle.slice().reverse().map(c => `<div class="chron"><div class="when">${esc(c.when)}</div>${esc(c.text)}</div>`).join('') : '<div class="note">Nothing yet.</div>'}
+      <h3>About</h3>
+      <div class="note">Parties and Politics · build ${BUILD}. Stage 1 of 8: the generated map. Politics, the monthly turn and your role as Arbiter arrive in later stages.</div>`;
+  }
+}
+function nationalMix(w, field, defs) {
+  const tot = w.states.reduce((a, s) => a + s.pop, 0), out = {};
+  const raw = defs.map(d => w.states.reduce((a, s) => a + s[field][d.key] * s.pop, 0) / tot);
+  const r = largestRemainder(raw, 100); defs.forEach((d, k) => out[d.key] = r[k]);
+  return out;
+}
+function selectState(sid, fromMap) {
+  S.selected = sid;
+  if (sid >= 0) { S.tab = 'state'; if (!fromMap) zoomToState(sid); }
+  renderHeader(); renderPanel(); draw(); autosave();
+  if (sid >= 0) $('panel').scrollTop = 0;
+}
+
+/* ---------- save / load ---------- */
+function chronicle(text) { S.chronicle.push({ when: new Date().toISOString().slice(0, 16).replace('T', ' '), text }); }
+function saveObject() {
+  const w = S.world;
+  return {
+    game: GAME, version: SAVE_VERSION, build: BUILD, seed: w.seed, created: S.created, savedAt: new Date().toISOString(),
+    stage: 'map', ui: { mode: S.mode, tab: S.tab, selected: S.selected },
+    chronicle: S.chronicle,
+    summary: {
+      country: w.countryName, federalCity: w.federal.name,
+      regions: w.regions.map(g => ({ name: g.name, states: g.states.map(id => w.states[id].code) })),
+      states: w.states.map(s => ({ code: s.code, name: s.name, region: w.regions[s.region].name, capital: s.capital, pop: s.pop, areaSqMi: s.area, urbanPct: Math.round(s.urban * 100), coastal: s.coastal, seats: s.seats, ev: s.ev, economy: s.economy, communities: s.communities })),
+    },
+  };
+}
+function autosave() { try { if (S.world) localStorage.setItem(SAVE_KEY, JSON.stringify(saveObject())); } catch (e) { } }
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) { }
+  const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.top = '-1000px'; document.body.appendChild(ta);
+  ta.focus(); ta.select(); ta.setSelectionRange(0, text.length);
+  let ok = false; try { ok = document.execCommand('copy'); } catch (e) { }
+  ta.remove(); return ok;
+}
+function loadSave(obj) {
+  if (!obj || obj.game !== GAME) throw new Error('This is not a Parties and Politics save.');
+  if (obj.version > SAVE_VERSION) throw new Error('This save comes from a newer version of the game.');
+  S.chronicle = obj.chronicle || []; S.created = obj.created || null;
+  newWorld(obj.seed, false);
+  if (obj.ui) { S.mode = obj.ui.mode || S.mode; S.tab = obj.ui.tab || S.tab; S.selected = obj.ui.selected ?? -1; }
+  renderAll();
+}
+
+/* ---------- boot ---------- */
+function randomSeed() { const words = ['amber','birch','cedar','delta','ember','fjord','grove','harbor','iris','juniper','kestrel','linden','mesa','north','ochre','prairie','quarry','river','sierra','tundra','umber','vale','willow','yarrow','zephyr']; return words[Math.floor(Math.random() * words.length)] + '-' + Math.floor(Math.random() * 9000 + 1000); }
+function newWorld(seed, record = true) {
+  const t0 = performance.now();
+  S.world = generateWorld(seed);
+  S.geo = buildGeometry(S.world);
+  S.rasters = buildRasters(S.world);
+  assignShadeVariants(S.world);
+  S.view = { z: 1, ox: 0, oy: 0 };
+  S.selected = -1;
+  if (record) {
+    S.created = new Date().toISOString();
+    S.chronicle = [];
+    chronicle(`A new continent is drawn (seed ${seed}): the ${S.world.countryName}, 50 states in 7 regions, with ${fmtPop(S.world.states.reduce((a, s) => a + s.pop, 0))} people. The Federal City of ${S.world.federal.name} is its capital.`);
+  }
+  console.log('world generated in', Math.round(performance.now() - t0), 'ms');
+}
+function renderAll() { renderHeader(); renderLegend(); renderPanel(); clampView(); draw(); autosave(); }
+function boot() {
+  setupInput();
+  document.addEventListener('click', async e => {
+    const t = e.target.closest('[data-mode],[data-tab],[data-sel],[data-sort],#newMap,#copySave,#showSave,#loadBtn,#legend');
+    if (!t) return;
+    if (t.dataset.mode) { S.mode = t.dataset.mode; renderHeader(); renderLegend(); draw(); autosave(); }
+    else if (t.dataset.tab) { S.tab = t.dataset.tab; renderHeader(); renderPanel(); autosave(); }
+    else if (t.dataset.sel) selectState(+t.dataset.sel, false);
+    else if (t.dataset.sort) { S.listSort = t.dataset.sort; renderPanel(); }
+    else if (t.id === 'legend') { S.legendCollapsed = !S.legendCollapsed; renderLegend(); }
+    else if (t.id === 'newMap') {
+      const seed = ($('seedIn').value || '').trim() || randomSeed();
+      $('busy').style.display = 'flex';
+      setTimeout(() => {
+        newWorld(seed); S.tab = 'nation';
+        $('busy').style.display = 'none';
+        history.replaceState(null, '', '?seed=' + encodeURIComponent(seed));
+        renderAll(); toast('New continent: ' + S.world.countryName);
+      }, 30);
+    }
+    else if (t.id === 'copySave') { const ok = await copyText(JSON.stringify(saveObject(), null, 1)); toast(ok ? 'Full save copied — paste it anywhere' : 'Copy failed — use "Show save text"'); }
+    else if (t.id === 'showSave') { $('saveBox').innerHTML = `<textarea rows="8" readonly>${esc(JSON.stringify(saveObject(), null, 1))}</textarea><div class="note">Tap the box, Select All, then Copy.</div>`; }
+    else if (t.id === 'loadBtn') {
+      try { loadSave(JSON.parse($('loadIn').value)); toast('Save loaded'); } catch (err) { toast(err.message || 'Could not read that save'); }
+    }
+  });
+  const urlSeed = new URLSearchParams(location.search).get('seed');
+  let saved = null; try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { }
+  if (urlSeed && (!saved || saved.seed !== urlSeed)) { newWorld(urlSeed); S.tab = 'nation'; }
+  else if (saved && saved.game === GAME) { try { loadSave(saved); } catch (e) { newWorld(randomSeed()); } }
+  else newWorld(randomSeed());
+  renderAll();
+  resize();
+}
+if (typeof window !== 'undefined' && document.getElementById('map')) boot();
+</script>
+</body>
+</html>
