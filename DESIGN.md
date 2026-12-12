@@ -139,7 +139,7 @@ representation). An independent commission, which you can broker, does the oppos
 
 ## 4. Parties and issues
 
-Five fictional parties compete. The Commonwealth and Homestead parties start dominant (about
+Five fictional parties compete. Their names and platforms are fixed and the same in every game. The Commonwealth and Homestead parties start dominant (about
 80% of seats between them); the three smaller parties can grow or fade with events.
 
 | Party | Start strength | Platform in one line | Strongest communities |
@@ -229,13 +229,12 @@ state cannot thrive while one area is failing).
 **National Wellbeing** (gap-weighted):
 
 ```
-W = Σ wᵢ·Sᵢ / Σ wᵢ,   wᵢ = (0.5 + 0.5 · pᵢ / p̄) · ((110 − Sᵢ) / 50)²
+W = Σ wᵢ·Sᵢ / Σ wᵢ,   wᵢ = ((110 − Sᵢ) / 50)²
 ```
 
-S is a state's score, p its population, p̄ the average population. A state at 30 counts about
-7 times as much as a state at 80 of the same size, so lifting the bottom moves the national
-score most. Population counts only half as much as in a plain average, so small states are not
-ignored.
+S is a state's score. Every state counts equally regardless of population, and a state at 30
+counts about 7 times as much as a state at 80, so lifting the bottom moves the national score
+most.
 
 **Low trust consequences**
 
@@ -326,12 +325,14 @@ Each stage is playable on GitHub Pages before the next begins.
 7. **Courts and amendments**: vacancies, confirmations, rulings, ratification.
 8. **Balance and milestones**: tuning through played games you paste back.
 
+### Decisions made
+
+- National Wellbeing counts every state equally (no population weighting). *(12 Dec 2026)*
+- The five parties keep fixed names in every game. *(12 Dec 2026)*
+
 ### Open questions
 
-- Should the national score weight states half by population (as above), or count every state
-  equally?
 - Is 3 action points per month the right pace, or would fewer, weightier choices be better?
-- Should the five parties keep fixed names, or be generated each game like the states?
 - Keep the Senate filibuster as a rule the parties can abolish by majority vote, as in real
   life?
 - Any community types to add or rename (for example tribal nations, border towns, island
