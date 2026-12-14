@@ -1,6 +1,6 @@
 # Parties and Politics — Design Document
 
-Draft 3 · 12 December 2026 · stages 1–3 built
+Draft 4 · 14 December 2026 · stages 1–4 built
 
 Parties and Politics is an endless, month-by-month domestic strategy game: you steer a
 fictional 50-state republic toward a country where every region and community can thrive.
@@ -254,6 +254,67 @@ Rules that shape play:
 
 ---
 
+### Lawmaking and the Arbiter (stage 4 — built)
+
+**Policies.** 14 national policies, two for each issue area. Each one shifts gauge targets in
+each state according to that state's communities and economy, phases in over months
+(4 to 48), and costs (or saves) a share of national output each year:
+
+| Issue | Policies |
+| --- | --- |
+| Economy | Infrastructure program · Tariffs on manufactured imports |
+| Health | Public coverage option · Rural clinic grants |
+| Education | Teacher pay grants to states* · College tuition aid |
+| Security | Police and courts funding · Community violence programs |
+| Environment | Carbon fee with dividend · Disaster resilience fund (cuts storm, flood, fire, quake and ice-storm harm by 40%) |
+| Rights | Voting access act* · Religious and speech protections |
+| Taxes | Broad tax cut† · Top-bracket tax increase† |
+
+\* Reaches into state powers: states sue after 4 months, and the Supreme Court rules at 10
+months; a court with a restrained majority is more likely to strike it down.
+† Budget reconciliation: needs only 51 votes in the Senate (no filibuster).
+
+**How a bill moves.** Majority leaders and the President introduce bills their party favours
+(and repeals of laws they oppose), keeping about four in play. Each month a bill can move one
+step: House floor (218), Senate (60 to end a filibuster, or 51 for tax bills; the Vice
+President breaks 50–50 ties), the President (sign or veto), then an override vote (290 and 67).
+A bill dies if the Speaker or majority leader never schedules it within 8 months, after a House
+defeat, or after three failed Senate votes.
+
+**How members vote.** Each of the 535 members weighs their party's position on the bill, how
+the bill affects their own state, any talks you convened, any appeal you made, and a personal
+lean. So a policy that helps rural states picks up rural votes across party lines.
+
+**The budget.** The President sends a budget each February. It must pass by 30 September.
+Otherwise Congress passes a stopgap at last year's levels (less likely when polarization is
+high), or the government shuts down. A shutdown lowers Happiness, Trust, Safety and Wealth in
+every state, and the damage grows each month, until a budget passes. Opposition resistance
+softens as the deadline nears and during a shutdown. Four on-time budgets in a row earn
+*Balanced books*.
+
+**Debt.** The deficit is 3.5% of output plus the cost of laws in force. Growth erodes the debt
+ratio, so with no new laws the debt settles near 100% of output. Debt above 100% drags on
+Wealth in every state.
+
+**The Arbiter's actions (3 a month).**
+
+| Action | Cost | Effect |
+| --- | --- | --- |
+| Convene talks | 1 | Parties with trust 30+ attend. For 2 months their members lean toward yes (more when trust is high), and leaders bring the bill to a vote. |
+| Compromise | 1 | Scale back by 30% (for the budget: trim spending), exempt the 10 hardest-hit states, or add a 4-year sunset. Shows the expected House and Senate counts before you choose. |
+| Public appeal | 1 | For or against a bill. Moves wavering members for 2 months. Costs trust with parties on the other side; a second appeal within 6 months is weaker and costs more Public Standing. |
+| Bundle | 2 | Ties two bills into one package that starts again in the House. If 3+ parties back it and it passes: *Grand bargain* (+500). |
+| Ask a party to introduce a bill | 1 | Any policy (or a repeal), sponsored by a party that favours it and trusts you 40+. |
+| Mediate a crisis | 1 | For strikes, protests, closures, disasters, outbreaks and similar. The chance depends on the governor's trust in you and your Public Standing. Success halves the harm, shortens the crisis, and raises the governor's trust (+6); failure lowers it (−3). |
+| Meet privately | 1 | Exact whip counts for every bill this month (otherwise you see a range) and +2 trust with that party. |
+| Governors' compact | 2 | A region's governors who trust you (40+) join a 2-year program on schools, public safety, jobs or health. |
+
+**Trust.** When a bill you worked on passes, trust rises with the parties that wanted it and
+falls slightly with those that opposed it, and Public Standing rises. When it fails, the
+parties you were helping lose a little trust in you. Party trust drifts toward 50, governor
+trust toward 50, and Public Standing toward 60. If one party gets more than 45% of your help
+over a year, the other parties' trust slips.
+
 ## 6. Measures, scoring and milestones
 
 Each state has six gauges from 0 to 100. Each gauge moves toward a target set by policy and
@@ -365,7 +426,7 @@ A typical month takes 1–2 minutes; a full presidential term about an hour.
   the cell grid; panels in plain HTML.
 - **Input**: tap only. Tapping a state selects it; nothing depends on hover. Buttons at least
   44 points tall. Pinch-zoom, drag and +/− buttons are extras, never required (every state can
-  also be picked from the States list).
+  also be picked from the list on the Nation tab).
 - **Layout**: map on the left, tabbed side panel on the right; stacks in portrait.
 - **Seeded generation**: mulberry32 random generator; the seed shows on screen, can be typed
   in, and can be passed in the URL (`?seed=...`).
@@ -375,8 +436,9 @@ A typical month takes 1–2 minutes; a full presidential term about an hour.
 - **Copy full save**: one button copies the whole game as JSON text for pasting into a chat; a
   Load box takes it back. The map is regenerated from the seed, so it is not stored.
 - **Save format** (version 2): `{ "game": "parties-and-politics", "version": 2, "build", "seed",
-  "engine": { month, rng, econ, approval, score, events, milestones, history, states: [gauges,
-  score history] }, "chronicle", "summary" }`. The map and starting politics regenerate from the
+  "engine": { month, rng, econ, approval, score, events, milestones, history, ap, trust,
+  standing, bills, laws, debt, funded, shutdown, compacts, arbRng, states: [gauges, score
+  history, governor trust] }, "chronicle", "summary" }`. The map and starting politics regenerate from the
   seed; everything that changes during play is stored, including the random-number state, so a
   loaded game continues exactly as it would have.
 
@@ -394,17 +456,21 @@ Each stage is playable on GitHub Pages before the next begins.
    Wellbeing map views; Capitol tab.
 3. **Turn engine** *(built)*: monthly loop, gauges at their speeds, events, economy, approval,
    Wellbeing and score, milestones, Briefing tab, chronicle.
-4. **Lawmaking**: bills, committees, votes, filibuster, veto and override, annual budget,
-   shutdowns.
-5. **Elections**: House, Senate classes, Electoral College, governors, census, redistricting.
-6. **The Arbiter**: trust meters, action points and all player actions.
-7. **Courts and amendments**: vacancies, confirmations, rulings, ratification.
-8. **Balance and milestones**: tuning through played games you paste back.
+4. **Lawmaking and the Arbiter** *(built)*: 14 policies, bills, votes by every member,
+   filibuster, veto and override, annual budget, stopgaps and shutdowns, debt, court
+   challenges; action points, party and governor trust, Public Standing, and the player
+   actions. (The original stages 4 and 6 were built together.)
+5. **Elections**: House, Senate classes, Electoral College, governors, census, redistricting;
+   ends the October, Year 2 pause.
+6. **Courts and amendments**: vacancies, confirmations, rulings, ratification.
+7. **Balance and milestones**: tuning through played games you paste back.
 
 ### Decisions made
 
 - National Wellbeing counts every state equally (no population weighting). *(12 Dec 2026)*
 - The five parties keep fixed names in every game. *(12 Dec 2026)*
+- States are named after cities around the world; one turn is one month. *(13 Dec 2026)*
+- Lawmaking and the Arbiter's actions are built together as stage 4. *(14 Dec 2026)*
 
 ### Open questions
 

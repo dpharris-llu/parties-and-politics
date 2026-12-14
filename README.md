@@ -10,26 +10,30 @@ month under the real US constitutional rules.
 
 ## Status
 
-Stage 3 of 8: **monthly turns.** Each game generates a new continent from a seed, with 50
-states (named after cities around the world) in 7 regions. A simulated election seats the
-starting government, and every state has six wellbeing gauges. Press **Next month** and the
-country moves on its own: the economy cycles, storms, strikes and booms strike states, and
-National Wellbeing adds to your score. For now the game pauses before the first midterm
-elections; lawmaking, elections and your Arbiter actions come next.
+Stage 4 of 7: **lawmaking and the Arbiter.** Each game generates a new continent from a seed,
+with 50 states (named after cities around the world) in 7 regions, a starting government, and
+six wellbeing gauges in every state. Each month the economy moves, events strike states, and
+Congress, the President and the courts act on 14 national policies and the annual budget. You
+have 3 actions a month to steer it. For now the game pauses before the first midterm elections
+(October, Year 2); elections come next.
 
 The full plan is in [DESIGN.md](DESIGN.md).
 
-## How to play (so far)
+## How to play
 
-- **Next month** (or **+6 mo**) advances time; the **Briefing** tab shows what happened.
-- Tap a state to open its profile; tap a neighbour chip to jump to it.
-- Map views: Regions, Terrain, People, Politics, Wellbeing, Votes (most have options
-  along the top of the map).
-- **Capitol** tab: the President, Congress, Supreme Court, the five parties and the calendar.
-- Zoom with the + and − buttons or with a pinch; drag to pan while zoomed.
-- The **States** tab lists all 50 states, so tiny ones are easy to reach.
-- **Game** tab: make a new continent (optionally from a seed), copy the full save,
-  or load one.
+- **Briefing**: what happened, your actions left (●●●), party trust, the budget deadline, and
+  crises where you can step in (**Mediate**, **Coordinate relief**, …).
+- **Bills**: every bill in Congress with its stage, where each party stands, the expected vote
+  counts against what is needed, and its effects. Your tools: **Convene talks**, **Compromise**
+  (scale back, exempt hard-hit states, add a sunset), **Appeal** to the public, and **Bundle**
+  two bills. You can also ask a party to introduce a bill, or broker a governors' compact.
+- **Capitol**: the President, Congress, the Court and the parties; **Meet privately** with a
+  party for exact vote counts this month.
+- **Next month** (or **+6 mo**) advances time; actions refill each month.
+- Tap a state to open its profile (gauges, governor, federal laws' effects there).
+- **Nation**: national trends, debt and deficit, and a sortable list of all 50 states.
+- **Game**: new continent (optionally from a seed), copy the full save, load a save, chronicle.
+- Map views: Regions, Terrain, People, Politics, Wellbeing, Votes. Zoom with + and − or a pinch.
 - Share a specific continent with a link: `...?seed=your-seed`.
 
 ## Technical notes

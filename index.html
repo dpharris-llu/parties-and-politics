@@ -105,6 +105,33 @@
   #toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); background: #23262b; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 10; }
   #toast.show { opacity: .95; }
   #busy { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; color: #fff; font-size: 18px; background: rgba(20,40,60,.55); }
+  .infl { background: var(--bg); border-radius: 10px; padding: 8px 10px; margin: 8px 0 6px; font-size: 14px; }
+  .ap { display: inline-flex; gap: 4px; vertical-align: -1px; margin: 0 4px; }
+  .ap span { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--accent); }
+  .ap span.full { background: var(--accent); }
+  .tchip { display: inline-block; border-left: 4px solid; padding: 0 5px 0 4px; margin: 3px 4px 0 0; white-space: nowrap; }
+  .alert { background: #f7e1da; color: #7a2418; border-radius: 8px; padding: 8px 10px; font-size: 14px; margin: 6px 0; }
+  .bill { border: 1px solid var(--line); border-radius: 12px; padding: 10px 11px; margin: 8px 0 10px; background: #fff; }
+  .btitle { font-weight: 700; font-size: 15.5px; }
+  .stages { display: flex; align-items: center; gap: 4px; font-size: 12.5px; margin-top: 6px; flex-wrap: wrap; }
+  .stages span { padding: 2px 8px; border-radius: 10px; background: var(--bg); color: var(--muted); }
+  .stages span.done { background: #dce9df; color: #1f5f4a; }
+  .stages span.now { background: var(--accent); color: #fff; font-weight: 600; }
+  .stages i { color: var(--muted); font-style: normal; }
+  .positions { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; margin: 4px 0; }
+  .whips { display: flex; flex-direction: column; gap: 3px; margin: 6px 0; }
+  .whip { font-size: 13px; padding: 3px 8px; border-radius: 6px; font-variant-numeric: tabular-nums; }
+  .whip.ok { background: #dce9df; color: #1f5f4a; }
+  .whip.close { background: #f4ead0; color: #6d5410; }
+  .whip.no { background: #f5e0db; color: #8a2e20; }
+  .tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+  .tags span { font-size: 12px; background: #e5eef7; color: #24496d; border-radius: 8px; padding: 2px 7px; }
+  .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .acts button:disabled, .opt:disabled, .party button:disabled, .news button:disabled { opacity: .45; }
+  .picker { border-top: 1px dashed var(--line); margin-top: 8px; padding-top: 6px; }
+  .opt { display: flex; flex-direction: column; align-items: flex-start; text-align: left; width: 100%; margin: 6px 0; padding: 8px 10px; background: #fff; min-height: 48px; }
+  .opt span { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .lawrow { padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
   @media (orientation: portrait), (max-width: 820px) {
     #main { flex-direction: column; }
     #side { width: auto; height: 44%; border-left: 0; border-top: 1px solid var(--line); }
@@ -146,7 +173,7 @@
    Parties and Politics — stage 1: the generated map of 50 states
    Everything is seeded: the same seed always gives the same continent.
    ===================================================================== */
-const GAME = 'parties-and-politics', SAVE_VERSION = 2, BUILD = '0.3.0 (monthly turns)';
+const GAME = 'parties-and-politics', SAVE_VERSION = 2, BUILD = '0.4.0 (lawmaking and the Arbiter)';
 const W = 240, H = 150, N = W * H;
 const SAVE_KEY = 'pnp_save_v1';
 
@@ -1167,6 +1194,7 @@ function initEngine(world) {
     lastNews: [],
   };
 }
+function newEngine(world) { const G = initEngine(world); initLawmaking(world, G); return G; }
 function avgGauge(states, k, src = 'g') { return states.reduce((a, s) => a + s[src][k], 0) / states.length; }
 function syncDisplayGauges(st) { for (const g of GAUGES) st.gauges[g.key] = Math.round(st.g[g.key] * 10) / 10; }
 
@@ -1177,6 +1205,7 @@ function advanceMonth(world, G) {
   world.pol.month = m;
 
   /* economy and national mood */
+  arbiterMonth(world, G, news);
   const E = G.econ;
   E.cycle = clamp(0.9 * E.cycle + R.gauss() * 0.32, -4, 3);
   if (R.next() < 0.006 && E.cycle > -1) { E.cycle -= 2.6; news.push({ kind: 'nation', good: false, text: 'Markets tumble and layoffs spread: economists say a recession has begun.' }); }
@@ -1187,6 +1216,9 @@ function advanceMonth(world, G) {
   E.farm = clamp(0.93 * E.farm + R.gauss() * 0.22, -2.5, 2.5);
   const divided = world.pol.houseMaj.lead !== world.pol.president.party || world.pol.senMaj.lead !== world.pol.president.party;
   E.polar = clamp(E.polar * 0.985 + R.gauss() * 0.07 + (divided ? 0.012 : 0.004), -1.5, 2.5);
+
+  /* Congress, the President and the courts */
+  congressStep(world, G, R, news);
 
   /* events: spawn */
   const live = ev => m - ev.start < ev.dur;
@@ -1217,9 +1249,11 @@ function advanceMonth(world, G) {
     const def = EVENT[ev.type];
     for (const sid of ev.states) {
       const e = typeof def.eff === 'function' ? def.eff(states[sid]) : def.eff, acc = eff.get(sid);
-      for (const g in e) acc[g] += e[g] * k * (sid === ev.states[0] ? 1 : 0.6);
+      const f = k * (sid === ev.states[0] ? 1 : 0.6) * (def.good ? 1 : resilienceFactor(G, ev.type) * (ev.soften || 1));
+      for (const g in e) acc[g] += e[g] * f;
     }
   }
+  lawEffects(world, G, eff);
   for (const st of states) {
     const b = st.base, g = st.g, ev = eff.get(st.id);
     const sens = pct(st, 'industry') * 1.3 + pct(st, 'energy') * 0.9 + pct(st, 'services') * 1.0 + pct(st, 'tourism') * 1.4 + pct(st, 'farm') * 0.5;
@@ -1240,7 +1274,7 @@ function advanceMonth(world, G) {
 
   /* President's approval */
   const happyGap = avgGauge(states, 'happiness') - avgGauge(states, 'happiness', 'base');
-  const approvalT = 47 + happyGap * 1.4 + E.cycle * 2.5 + 8 * Math.pow(0.88, m) - (E.polar - 0.3) * 2;
+  const approvalT = 47 + happyGap * 1.4 + E.cycle * 2.5 + 8 * Math.pow(0.88, m) - (E.polar - 0.3) * 2 - (G.shutdown != null ? 6 : 0);
   G.approval = clamp(G.approval + (approvalT - G.approval) * 0.3 + R.gauss() * 1.0, 15, 85);
 
   /* score, history, milestones */
@@ -1259,7 +1293,6 @@ function advanceMonth(world, G) {
     const prev = G.history[G.history.length - 13];
     if (prev) news.push({ kind: 'review', good: wb >= prev.wb, text: `Year ${Math.floor(m / 12)} in review: National Wellbeing ${prev.wb.toFixed(1)} → ${wb.toFixed(1)}; lowest state ${prev.min.toFixed(0)} → ${min.toFixed(0)}; President's approval ${Math.round(G.approval)}%.` });
   }
-  if (m === 8) news.push({ kind: 'nation', good: true, text: 'The budget deadline passes; for now Congress keeps the government funded at last year’s levels (lawmaking arrives in a later build).' });
   if (m === HOLD_MONTH) news.push({ kind: 'nation', good: true, text: 'The midterm campaign reaches its final weeks. (This build stops here: elections arrive in stage 5.)' });
 
   G.rng = R.s;
@@ -1268,15 +1301,364 @@ function advanceMonth(world, G) {
 }
 
 function engineSave(world, G) {
-  return { ...G, rng: G.rng >>> 0, events: G.events, states: world.states.map(s => ({ g: { ...s.g }, hist: s.hist })) };
+  return { ...G, rng: G.rng >>> 0, arbRng: G.arbRng >>> 0, events: G.events, states: world.states.map(s => ({ g: { ...s.g }, hist: s.hist, gov: s.governor.trust })) };
 }
 function engineLoad(world, saved) {
-  const G = initEngine(world);
+  const G = newEngine(world);
+  for (const k of ['ap', 'trust', 'standing', 'lastAppeal', 'helps', 'intel', 'bills', 'laws', 'nextBill', 'debt', 'funded', 'onTimeStreak', 'shutdown', 'compacts', 'arbRng']) if (saved[k] !== undefined) G[k] = saved[k];
   Object.assign(G, { month: saved.month, rng: saved.rng >>> 0, econ: saved.econ, approval: saved.approval, score: saved.score, events: saved.events || [], milestones: saved.milestones || {}, streaks: saved.streaks || G.streaks, history: saved.history || G.history, lastNews: saved.lastNews || [], lastSpan: saved.lastSpan || 1 });
-  saved.states.forEach((ss, i) => { const st = world.states[i]; st.g = { ...ss.g }; st.hist = ss.hist || []; syncDisplayGauges(st); });
+  saved.states.forEach((ss, i) => { const st = world.states[i]; st.g = { ...ss.g }; st.hist = ss.hist || []; if (ss.gov != null) st.governor.trust = ss.gov; syncDisplayGauges(st); });
   world.pol.month = G.month;
   return G;
 }
+
+/* =====================================================================
+   LAWMAKING AND THE ARBITER (stage 4)
+   ===================================================================== */
+// support: how each party feels about enacting the policy (−1 … +1). cost: % of national output per year.
+const POLICIES = [
+  { key: 'infra', issue: 'economy', name: 'Infrastructure program', ramp: 24, cost: 0.8, desc: 'Roads, bridges, broadband and water systems, weighted to inland and rural states.',
+    support: { C: .8, H: -.2, F: .9, V: .5, K: -.1 }, eff: st => ({ wealth: 2 + (1 - st.urban) * 3, happiness: 1 }) },
+  { key: 'tariffs', issue: 'economy', name: 'Tariffs on manufactured imports', ramp: 6, cost: -0.3, desc: 'Protects mills and mines; raises prices and invites retaliation against farm exports.',
+    support: { C: -.3, H: -.1, F: 1, V: -.4, K: -.6 }, eff: st => ({ wealth: 6 * (cshare(st, 'mill') + cshare(st, 'timber')) - 3.5 * (cshare(st, 'harbor') + cshare(st, 'farms')) - 0.4, happiness: -1 }) },
+  { key: 'publicopt', issue: 'health', name: 'Public coverage option', ramp: 36, cost: 1.0, desc: 'A public health plan anyone can buy into; biggest gains where coverage is worst.',
+    support: { C: .9, H: -.9, F: .5, V: .6, K: -.3 }, eff: st => ({ health: 2 + Math.max(0, 55 - st.g.health) * 0.15, happiness: 1, wealth: -0.3 }) },
+  { key: 'clinics', issue: 'health', name: 'Rural clinic grants', ramp: 24, cost: 0.2, desc: 'Keeps rural hospitals and clinics open.',
+    support: { C: .6, H: .3, F: .6, V: .4, K: .2 }, eff: st => ({ health: 3.5 * (1 - st.urban) + Math.max(0, 50 - st.g.health) * 0.06 }) },
+  { key: 'teachers', issue: 'education', name: 'Teacher pay grants to states', ramp: 48, cost: 0.4, federal: true, desc: 'Federal money for teacher pay, with national standards attached.',
+    support: { C: .8, H: -.6, F: .2, V: .6, K: .3 }, eff: st => ({ education: 1.5 + Math.max(0, 58 - st.g.education) * 0.18 }) },
+  { key: 'tuition', issue: 'education', name: 'College tuition aid', ramp: 36, cost: 0.5, desc: 'Grants for college and trade school.',
+    support: { C: .7, H: -.6, F: 0, V: .7, K: .1 }, eff: st => ({ education: 1 + 4 * (cshare(st, 'campus') + cshare(st, 'sunbelt')), happiness: 0.5 }) },
+  { key: 'police', issue: 'security', name: 'Police and courts funding', ramp: 6, cost: 0.3, desc: 'More officers, prosecutors and courts.',
+    support: { C: -.2, H: .9, F: .6, V: -.7, K: .2 }, eff: st => ({ safety: 4, trust: -3.5 * (cshare(st, 'harbor') + cshare(st, 'campus') + cshare(st, 'delta')) + 1.5 * (cshare(st, 'farms') + cshare(st, 'frontier')) }) },
+  { key: 'violence', issue: 'security', name: 'Community violence programs', ramp: 12, cost: 0.2, desc: 'Street outreach, youth jobs and mental-health responders in cities.',
+    support: { C: .8, H: -.3, F: .1, V: .7, K: .3 }, eff: st => ({ safety: 1 + 4.5 * st.urban * st.urban, trust: 1.5 * st.urban }) },
+  { key: 'carbon', issue: 'environment', name: 'Carbon fee with dividend', ramp: 18, cost: 0, desc: 'A fee on carbon, returned to every household as a dividend. Energy states pay now; health gains come over years.',
+    support: { C: .4, H: -1, F: -.8, V: 1, K: .1 }, eff: st => ({ wealth: 0.6 - 9 * pct(st, 'energy'), health: 2.5 + (st.coastal ? 0.5 : 0), happiness: 0.3 }) },
+  { key: 'resilience', issue: 'environment', name: 'Disaster resilience fund', ramp: 12, cost: 0.3, desc: 'Levees, firebreaks and storm-proofing: cuts the harm from storms, floods, fires and quakes by 40%.',
+    support: { C: .7, H: .1, F: .3, V: .8, K: .2 }, eff: st => ({ wealth: st.coastal ? 0.6 : 0.1, safety: st.coastal ? 0.8 : 0.3 }) },
+  { key: 'voting', issue: 'rights', name: 'Voting access act', ramp: 6, cost: 0.05, federal: true, desc: 'National rules for early voting and fair district maps.',
+    support: { C: .9, H: -.8, F: .1, V: .8, K: .6 }, eff: st => ({ trust: 2.5 + Math.max(0, 45 - st.g.trust) * 0.08 }) },
+  { key: 'liberty', issue: 'rights', name: 'Religious and speech protections', ramp: 6, cost: 0, desc: 'Stronger protection for faith groups and speech.',
+    support: { C: -.4, H: .8, F: .3, V: -.4, K: .1 }, eff: st => ({ trust: 3.2 * (cshare(st, 'farms') + cshare(st, 'frontier') + cshare(st, 'timber')) - 1.6 * (cshare(st, 'harbor') + cshare(st, 'campus')) }) },
+  { key: 'taxcut', issue: 'taxes', name: 'Broad tax cut', ramp: 4, cost: 1.2, reconcile: true, desc: 'Lower income taxes for everyone. Quick gains; adds to the debt.',
+    support: { C: -.6, H: 1, F: .2, V: -.5, K: -.2 }, eff: () => ({ wealth: 2, happiness: 2 }) },
+  { key: 'toptax', issue: 'taxes', name: 'Top-bracket tax increase', ramp: 6, cost: -0.7, reconcile: true, desc: 'Higher rates on the highest incomes; narrows the gap and cuts the deficit.',
+    support: { C: .7, H: -.9, F: .5, V: .6, K: -.3 }, eff: st => ({ wealth: -1.5 * cshare(st, 'harbor') - 0.3, happiness: st.g.wealth < 50 ? 1.2 : 0.4 }) },
+];
+const POLICY = Object.fromEntries(POLICIES.map(p => [p.key, p]));
+const HARMED_BY_NATURE = ['storm', 'flood', 'wildfire', 'quake', 'winter'];
+const MEDIABLE = { protest: 'Mediate', strike: 'Mediate', closure: 'Broker a rescue', scandal: 'Mediate', crime: 'Convene', storm: 'Coordinate relief', flood: 'Coordinate relief', wildfire: 'Coordinate relief', quake: 'Coordinate relief', drought: 'Coordinate relief', outbreak: 'Coordinate relief', clinics: 'Broker a rescue', teachers: 'Broker a rescue' };
+const AP_PER_MONTH = 3;
+const fyOf = m => Math.floor((m - 9) / 12) + 1; // fiscal year that month m falls in (FY1 = Oct Y1 – Sep Y2)
+
+function hash01(...xs) { let h = 2166136261; for (const x of xs) { h ^= x; h = Math.imul(h, 16777619); h ^= h >>> 13; } h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); return ((h ^ (h >>> 12)) >>> 0) / 4294967296; }
+function hashGauss(...xs) { const u = Math.max(1e-9, hash01(...xs, 1)), v = hash01(...xs, 2); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+
+function initLawmaking(world, G) {
+  Object.assign(G, {
+    ap: AP_PER_MONTH, trust: Object.fromEntries(PK.map(k => [k, 50])), standing: 60, lastAppeal: -99, helps: [], intel: -1,
+    bills: [], laws: [], nextBill: 1, debt: 98, funded: 0, onTimeStreak: 0, shutdown: null, compacts: [], arbRng: hashStr(world.seed + '|arbiter'),
+  });
+}
+
+/* ---------- bill evaluation ---------- */
+function billTitle(b) {
+  if (b.kind === 'budget') return `Annual budget, fiscal year ${b.fy}`;
+  if (b.kind === 'bundle') return b.parts.map(billTitle).join(' + ');
+  return (b.repeal ? 'Repeal: ' : '') + POLICY[b.policy].name;
+}
+function partySupport(world, G, b, p) {
+  if (b.kind === 'bundle') { const s = b.parts.map(x => partySupport(world, G, x, p)); return 0.7 * Math.max(...s) + 0.3 * Math.min(...s); }
+  let s;
+  if (b.kind === 'budget') {
+    const pres = world.pol.president.party;
+    s = p === pres ? 0.8 : (p === 'C' || p === 'H') ? -0.15 - G.econ.polar * 0.25 : 0.1;
+    if (p === 'K' && deficit(G) > 5) s -= 0.3;
+    if (G.shutdown != null) s += 0.15 * (G.month - G.shutdown);
+    else if (G.month % 12 >= 6 && G.month % 12 <= 8 && p !== pres) s += 0.06 * (G.month % 12 - 5); // deadline pressure
+    if (b.trim) s += (p === 'H' || p === 'K') ? 0.35 : (p === 'C' || p === 'V') ? -0.15 : 0;
+  } else s = POLICY[b.policy].support[p] * (b.repeal ? -1 : 1);
+  if (b.size < 1) s = s < 0 ? s * 0.65 + 0.1 : s > 0.6 ? s - 0.1 : s;
+  if (b.carve && s < 0) s += 0.1;
+  if (b.sunset) s = s < 0 ? s + 0.15 : s - 0.05;
+  return clamp(s, -1, 1);
+}
+function billEffects(b, st) { // gauge-target shift in this state once fully in force
+  if (b.kind === 'budget') return {};
+  if (b.kind === 'bundle') { const o = {}; for (const x of b.parts) for (const [k, v] of Object.entries(billEffects(x, st))) o[k] = (o[k] || 0) + v; return o; }
+  const e = POLICY[b.policy].eff(st), o = {};
+  for (const [k, v] of Object.entries(e)) { let x = v * (b.size || 1) * (b.repeal ? -1 : 1); if (x < 0 && b.carveStates && b.carveStates.includes(st.id)) x = 0; o[k] = x; }
+  return o;
+}
+function billBenefit(b, st) { const e = billEffects(b, st); return Object.values(e).reduce((a, v) => a + v, 0) / 1.6; }
+function billCost(b) { if (b.kind === 'budget') return 0; if (b.kind === 'bundle') return b.parts.reduce((a, x) => a + billCost(x), 0); return POLICY[b.policy].cost * (b.size || 1) * (b.repeal ? -1 : 1); }
+function needsSenate(b) { return b.kind === 'bundle' ? (b.parts.every(x => x.kind === 'policy' && POLICY[x.policy].reconcile) ? 51 : 60) : b.kind === 'policy' && POLICY[b.policy].reconcile ? 51 : 60; }
+function talksBonus(G, b, p) {
+  if (!b.talks || G.month - b.talks.month > 2 || !b.talks.parties.includes(p)) return 0;
+  return (0.25 + 0.4 * clamp((G.trust[p] - 30) / 70, 0, 1));
+}
+function appealShift(G, b) { return b.appeal && G.month - b.appeal.month <= 2 ? b.appeal.dir * b.appeal.strength : 0; }
+function memberYes(world, G, b, m, i, chamber, voteNoise) {
+  const st = world.states[m.state], p = m.party, s = partySupport(world, G, b, p);
+  let u = 1.5 * s + 0.2 * clamp(billBenefit(b, st), -3, 3) + talksBonus(G, b, p) * (s > -0.6 ? 1 : 0.35) + appealShift(G, b) * (s > -0.7 ? 1 : 0.4);
+  if (p === b.sponsor) u += 0.3;
+  u += hashGauss(b.id, i, chamber === 'house' ? 11 : 23) * 0.38;
+  if (voteNoise) u += hashGauss(b.id, i, G.month, chamber === 'house' ? 31 : 37) * 0.15;
+  return u > 0;
+}
+function countVotes(world, G, b, chamber, voteNoise = false) {
+  const list = chamber === 'house' ? world.pol.house : world.pol.senate;
+  const yes = Object.fromEntries(PK.map(k => [k, 0])); let total = 0;
+  list.forEach((m, i) => { if (memberYes(world, G, b, m, i, chamber, voteNoise)) { yes[m.party]++; total++; } });
+  return { total, byParty: yes, of: list.length };
+}
+function presidentSigns(world, G, b) {
+  const p = world.pol.president.party;
+  return partySupport(world, G, b, p) + 0.25 * (G.approval - 50) / 50 + (b.kind === 'budget' ? 0.4 : 0) > -0.05;
+}
+function deficit(G) { return 3.5 + G.laws.reduce((a, l) => a + billCost(l), 0); }
+function lawActive(G, key) { return G.laws.find(l => l.kind === 'policy' && l.policy === key) || G.laws.find(l => l.kind === 'bundle' && l.parts.some(x => x.policy === key)); }
+
+/* ---------- monthly congressional step (called from advanceMonth) ---------- */
+function congressStep(world, G, R, news) {
+  const m = G.month, cal = m % 12, pol = world.pol, pres = pol.president.party;
+  const say = (text, good, extra = {}) => news.push({ kind: 'law', good, text, ...extra });
+  const pending = () => G.bills.filter(b => b.stage !== 'dead');
+
+  // budget: President proposes in February
+  if (cal === 1 && !G.bills.some(b => b.kind === 'budget' && b.fy === fyOf(m) + 1)) {
+    const b = { id: G.nextBill++, kind: 'budget', fy: fyOf(m) + 1, sponsor: pres, stage: 'house', intro: m, lastMove: m, size: 1, tries: 0, comp: [] };
+    G.bills.push(b); say(`President ${pol.president.name} sends Congress the budget for fiscal year ${b.fy}. It must pass by September 30.`, true);
+  }
+  // new bills from the leadership
+  const policyBills = pending().filter(b => b.kind !== 'budget');
+  if (policyBills.length < 4 && R.next() < 0.42) {
+    const sponsor = R.pick([pol.houseMaj.lead, pol.senMaj.lead, pres]);
+    const inPlay = new Set(G.bills.filter(b => b.stage !== 'dead').flatMap(b => b.kind === 'bundle' ? b.parts.map(x => x.policy) : [b.policy]));
+    const opts = [];
+    for (const p of POLICIES) {
+      if (inPlay.has(p.key)) continue;
+      const law = lawActive(G, p.key), s = p.support[sponsor];
+      if (!law && s >= 0.5) opts.push({ p, repeal: false, w: s });
+      if (law && s <= -0.6) opts.push({ p, repeal: true, w: -s * 0.5 });
+    }
+    if (opts.length) {
+      opts.sort((a, b) => b.w - a.w);
+      const o = R.pick(opts.slice(0, 3));
+      const b = { id: G.nextBill++, kind: 'policy', policy: o.p.key, repeal: o.repeal, sponsor, stage: 'house', intro: m, lastMove: m, size: 1, tries: 0, comp: [] };
+      G.bills.push(b); say(`The ${PARTY[sponsor].name} Party introduces a bill: ${billTitle(b)}.`, true, { bill: b.id });
+    }
+  }
+
+  for (const b of pending()) {
+    if (b.lastMove === m) continue; // one step a month
+    const talked = b.talks && m - b.talks.month <= 1;
+    if (b.nextVote && m < b.nextVote && !(talked && b.talks.month >= b.lastMove) && !(b.kind === 'budget' && cal === 8)) continue; // leaders wait before trying again
+    if (b.stage === 'house') {
+      const leadS = Math.max(...[pol.houseMaj.lead, ...pol.houseMaj.partners].map(p => partySupport(world, G, b, p)));
+      const scheduled = talked || leadS >= 0.2 || (b.kind === 'budget' && cal >= 5) || (m - b.intro >= 3 && R.next() < 0.15);
+      if (!scheduled) { if (m - b.lastMove > 8 && b.kind !== 'budget') { b.stage = 'dead'; say(`${billTitle(b)} dies in committee; the Speaker never brings it to a vote.`, false, { bill: b.id }); involvedFail(G, b); } continue; }
+      const v = countVotes(world, G, b, 'house', true); b.lastHouse = v.total;
+      if (v.total >= 218) { b.stage = 'senate'; b.lastMove = m; say(`The House passes ${billTitle(b)}, ${v.total}–${435 - v.total}.`, true, { bill: b.id }); }
+      else if (b.kind === 'budget') { b.lastMove = m; b.nextVote = m + 2; say(`The House rejects the budget, ${v.total}–${435 - v.total}. Leaders go back to the table.`, false, { bill: b.id }); }
+      else { b.stage = 'dead'; say(`The House rejects ${billTitle(b)}, ${v.total}–${435 - v.total}.`, false, { bill: b.id }); involvedFail(G, b); }
+    } else if (b.stage === 'senate') {
+      const scheduled = talked || partySupport(world, G, b, pol.senMaj.lead) >= 0 || b.kind === 'budget' || R.next() < 0.25;
+      if (!scheduled) { if (m - b.lastMove > 8) { b.stage = 'dead'; say(`${billTitle(b)} dies in the Senate; the majority leader never schedules it.`, false, { bill: b.id }); involvedFail(G, b); } continue; }
+      const v = countVotes(world, G, b, 'senate', true), need = needsSenate(b); b.lastSenate = v.total;
+      let yes = v.total; const vpBreaks = yes === 50 && partySupport(world, G, b, pres) > 0;
+      if (yes >= need || (need === 51 && vpBreaks)) { b.stage = 'president'; b.lastMove = m; say(`The Senate passes ${billTitle(b)}, ${yes}–${100 - yes}${vpBreaks ? ' with the Vice President breaking the tie' : ''}.`, true, { bill: b.id }); }
+      else {
+        b.tries++; b.lastMove = m; b.nextVote = m + 2;
+        const fil = need === 60 && yes >= 51;
+        say(fil ? `A filibuster blocks ${billTitle(b)}: ${yes} senators vote to end debate, ${need} are needed.` : `The Senate rejects ${billTitle(b)}, ${yes}–${100 - yes}.`, false, { bill: b.id });
+        if (b.tries >= 3 && b.kind !== 'budget') { b.stage = 'dead'; say(`After three failed votes, ${billTitle(b)} is set aside.`, false, { bill: b.id }); involvedFail(G, b); }
+      }
+    } else if (b.stage === 'president') {
+      if (presidentSigns(world, G, b)) enact(world, G, b, news, `President ${pol.president.name} signs ${billTitle(b)} into law.`);
+      else { b.stage = 'override'; b.lastMove = m; say(`President ${pol.president.name} vetoes ${billTitle(b)}.`, false, { bill: b.id }); }
+    } else if (b.stage === 'override') {
+      const h = countVotes(world, G, b, 'house', true).total, s = countVotes(world, G, b, 'senate', true).total;
+      if (h >= 290 && s >= 67) enact(world, G, b, news, `Congress overrides the veto of ${billTitle(b)} (House ${h}, Senate ${s}). It becomes law.`);
+      else { b.stage = 'dead'; say(`The veto of ${billTitle(b)} stands (House ${h} of 290 needed, Senate ${s} of 67).`, false, { bill: b.id }); involvedFail(G, b); }
+    }
+  }
+
+  // budget deadline: continuing resolution or shutdown
+  if (cal === 9 && G.funded < fyOf(m)) {
+    const pend = G.bills.find(b => b.kind === 'budget' && b.stage !== 'dead');
+    const talks = pend && pend.talks && m - pend.talks.month <= 1;
+    if (G.shutdown == null && R.next() < 0.6 - 0.2 * G.econ.polar + (talks ? 0.2 : 0)) {
+      G.funded = fyOf(m); G.onTimeStreak = 0;
+      if (pend) pend.stage = 'dead';
+      say(`The budget deadline passes without a budget. Congress keeps the government open with a continuing resolution at last year's levels.`, false);
+    } else if (G.shutdown == null) {
+      G.shutdown = m; G.onTimeStreak = 0;
+      say(`The government shuts down: Congress missed the budget deadline. Federal workers are sent home and services stop until a budget passes.`, false);
+    }
+  }
+  // court challenges to laws that reach into state powers
+  for (const l of G.laws.slice()) {
+    if (!l.federal || l.ruled) continue;
+    if (m - l.enacted === 4) say(`A coalition of states sues to block the ${billTitle(l)}, saying it oversteps federal power.`, false);
+    if (m - l.enacted === 10) {
+      const restrained = world.pol.court.filter(j => j.lean > 0).length;
+      const strike = R.next() < clamp(0.2 + 0.15 * (restrained - 4), 0.05, 0.8);
+      l.ruled = true;
+      if (strike) { G.laws = G.laws.filter(x => x !== l); say(`The Supreme Court strikes down the ${billTitle(l)}, ${restrained}–${9 - restrained}.`, false); }
+      else say(`The Supreme Court upholds the ${billTitle(l)}.`, true);
+    }
+  }
+  // laws that reach their sunset
+  for (const l of G.laws.slice()) if (l.sunsetAt && m >= l.sunsetAt) { G.laws = G.laws.filter(x => x !== l); say(`The ${billTitle(l)} expires under its sunset clause.`, false); }
+  // old dead bills drop off after a few months
+  G.bills = G.bills.filter(b => b.stage !== 'dead' || m - b.lastMove < 3);
+}
+function enact(world, G, b, news, text) {
+  const m = G.month;
+  b.stage = 'law'; b.lastMove = m;
+  news.push({ kind: 'law', good: true, text, bill: b.id });
+  if (b.kind === 'budget') {
+    G.funded = Math.max(G.funded, b.fy);
+    if (G.shutdown != null) { news.push({ kind: 'law', good: true, text: `The shutdown ends after ${m - G.shutdown} month${m - G.shutdown === 1 ? '' : 's'}.` }); G.shutdown = null; }
+    else if (m < 9 + (b.fy - 1) * 12) G.onTimeStreak++;
+    if (G.onTimeStreak >= 4 && !G.milestones.books) { G.milestones.books = m; G.score += 1000; news.push({ kind: 'milestone', good: true, text: 'Milestone: Balanced books (+1,000). Four budgets in a row passed on time.' }); }
+  } else {
+    const parts = b.kind === 'bundle' ? b.parts : [b];
+    for (const x of parts) {
+      if (x.repeal) G.laws = G.laws.filter(l => !(l.kind === 'policy' && l.policy === x.policy));
+      else G.laws.push({ ...x, kind: 'policy', enacted: m, federal: !!POLICY[x.policy].federal, sunsetAt: x.sunset ? m + 48 : null, stage: 'law' });
+    }
+  }
+  if (b.arb) {
+    for (const p of PK) { const s = partySupport(world, G, b, p); if (s > 0.2) G.trust[p] = clamp(G.trust[p] + 3, 0, 100); else if (s < -0.3) G.trust[p] = clamp(G.trust[p] - 2, 0, 100); }
+    G.standing = clamp(G.standing + 2, 0, 100);
+    if (b.kind === 'bundle' && PK.filter(p => partySupport(world, G, b, p) > 0.1 && countVotes(world, G, b, 'house').byParty[p] > 0).length >= 3 && !G.milestones['bargain' + m]) {
+      G.milestones['bargain' + m] = m; G.score += 500; news.push({ kind: 'milestone', good: true, text: 'Milestone: Grand bargain (+500). A package passed with support from three or more parties.' });
+    }
+  }
+}
+function involvedFail(G, b) { if (!b.arb) return; for (const p of b.arbParties || []) G.trust[p] = clamp(G.trust[p] - 1, 0, 100); }
+
+/* law effects on gauge targets (called from advanceMonth) */
+function lawEffects(world, G, eff) {
+  const m = G.month;
+  for (const l of G.laws) {
+    if (l.kind !== 'policy') continue;
+    const k = clamp((m - l.enacted) / POLICY[l.policy].ramp, 0, 1); if (!k) continue;
+    for (const st of world.states) { const e = billEffects(l, st), acc = eff.get(st.id); for (const g in e) acc[g] += e[g] * k; }
+  }
+  if (G.shutdown != null) {
+    const d = Math.min(6, 1 + (m - G.shutdown));
+    for (const st of world.states) { const acc = eff.get(st.id); acc.happiness -= 1.5 * d; acc.trust -= 1.5 * d; acc.safety -= 0.5 * d; acc.wealth -= 0.4 * d; }
+  }
+  const debtDrag = Math.max(0, G.debt - 100) * 0.06;
+  if (debtDrag) for (const st of world.states) eff.get(st.id).wealth -= debtDrag;
+  for (const c of G.compacts) {
+    const k = m - c.start < 24 ? 1 : 0; if (!k) continue;
+    for (const sid of c.states) eff.get(sid)[c.gauge] += c.amount;
+  }
+}
+const mediateChance = (G, st) => clamp(0.2 + st.governor.trust / 150 + G.standing / 500, 0.15, 0.9);
+const resilienceFactor = (G, type) => HARMED_BY_NATURE.includes(type) && lawActive(G, 'resilience') ? 0.6 : 1;
+
+/* monthly arbiter upkeep */
+function arbiterMonth(world, G, news) {
+  G.ap = AP_PER_MONTH;
+  for (const p of PK) G.trust[p] += (50 - G.trust[p]) * 0.03;
+  for (const st of world.states) st.governor.trust += (50 - st.governor.trust) * 0.02;
+  G.standing += (60 - G.standing) * 0.04;
+  G.helps = G.helps.filter(h => G.month - h.m < 12);
+  const tally = Object.fromEntries(PK.map(k => [k, 0])); let n = 0;
+  for (const h of G.helps) for (const p of h.parties) { tally[p]++; n++; }
+  if (n >= 6) for (const p of PK) if (tally[p] / n > 0.45) {
+    for (const q of PK) if (q !== p) G.trust[q] = clamp(G.trust[q] - 1, 0, 100);
+    if (G.month % 3 === 0) news.push({ kind: 'arbiter', good: false, text: `Party leaders grumble that the Arbiter keeps siding with the ${PARTY[p].name} Party.` });
+  }
+  G.debt += (deficit(G) - 0.035 * G.debt) / 12; // growth erodes the debt ratio: no new laws → about 100% of output
+}
+
+/* ---------- the Arbiter's actions (between turns) ---------- */
+function arbRoll(G) { const r = new Rng(G.arbRng); const v = r.next(); G.arbRng = r.s; return v; }
+function spend(G, n) { if (G.ap < n) return false; G.ap -= n; return true; }
+function markHelp(world, G, b) { b.arb = true; const ps = PK.filter(p => partySupport(world, G, b, p) > 0.2); b.arbParties = ps; G.helps.push({ m: G.month, parties: ps }); }
+const ACT = {
+  convene(world, G, b) {
+    if (!spend(G, 1)) return null;
+    const parties = PK.filter(p => G.trust[p] >= 30);
+    b.talks = { month: G.month, parties };
+    for (const p of parties) G.trust[p] = clamp(G.trust[p] + 1, 0, 100);
+    markHelp(world, G, b);
+    const absent = PK.filter(p => !parties.includes(p));
+    return `You convene talks on ${billTitle(b)}. ${parties.map(p => PARTY[p].name).join(', ')} come to the table${absent.length ? `; ${absent.map(p => PARTY[p].name).join(', ')} stay away` : ''}. Leaders agree to bring it to a vote.`;
+  },
+  compromise(world, G, b, kind) {
+    if (b.comp.includes(kind) || !spend(G, 1)) return null;
+    const before = Object.fromEntries(PK.map(p => [p, partySupport(world, G, b, p)]));
+    applyCompromise(world, b, kind);
+    for (const p of PK) { const d = partySupport(world, G, b, p) - before[p]; if (d > 0.04 && G.trust[p] >= 30) G.trust[p] = clamp(G.trust[p] + 1, 0, 100); if (d < -0.04 && before[p] > 0.5) G.trust[p] = clamp(G.trust[p] - 1, 0, 100); }
+    markHelp(world, G, b);
+    return `You broker a compromise on ${billTitle(b)}: ${COMPROMISES[kind].done(b)}.`;
+  },
+  appeal(world, G, b, dir) {
+    if (!spend(G, 1)) return null;
+    const recent = G.month - G.lastAppeal < 6;
+    const strength = 0.45 * G.standing / 60 * (recent ? 0.6 : 1);
+    b.appeal = { month: G.month, dir, strength };
+    for (const p of PK) { const s = partySupport(world, G, b, p); if (s * dir < -0.2) G.trust[p] = clamp(G.trust[p] - 4, 0, 100); }
+    G.standing = clamp(G.standing - (recent ? 6 : 2), 0, 100); G.lastAppeal = G.month;
+    if (dir > 0) markHelp(world, G, b);
+    return `You make a public appeal ${dir > 0 ? 'for' : 'against'} ${billTitle(b)}.${recent ? ' Coming so soon after your last appeal, it lands with less force and costs you standing.' : ''}`;
+  },
+  bundle(world, G, a, b) {
+    if (!spend(G, 2)) return null;
+    const pkg = { id: G.nextBill++, kind: 'bundle', parts: [a, b].flatMap(x => x.kind === 'bundle' ? x.parts : [x]).map(x => ({ ...x, stage: 'part' })), sponsor: a.sponsor, stage: 'house', intro: G.month, lastMove: G.month - 1, size: 1, tries: 0, comp: ['scale', 'carve', 'sunset'] };
+    G.bills = G.bills.filter(x => x !== a && x !== b); G.bills.push(pkg);
+    markHelp(world, G, pkg);
+    return `You tie ${billTitle(a)} and ${billTitle(b)} into one package. It returns to the House floor as a single vote.`;
+  },
+  mediate(world, G, ev) {
+    if (ev.mediated || !spend(G, 1)) return null;
+    const st = world.states[ev.states[0]], gov = st.governor;
+    const chance = mediateChance(G, st);
+    ev.mediated = true;
+    const ok = arbRoll(G) < chance;
+    if (ok) { const age = G.month - ev.start; ev.dur = age + Math.max(1, Math.ceil((ev.dur - age) * 0.6)); ev.soften = 0.5; gov.trust = clamp(gov.trust + 6, 0, 100); st.g.trust = clamp(st.g.trust + 2, 1, 99); }
+    else gov.trust = clamp(gov.trust - 3, 0, 100);
+    return ok ? `Your ${MEDIABLE[ev.type].toLowerCase()} effort in ${st.name} works: the damage is halved and Governor ${gov.name} credits your help.` : `Your ${MEDIABLE[ev.type].toLowerCase()} effort in ${st.name} falls short; Governor ${gov.name} is unimpressed.`;
+  },
+  backchannel(world, G, p) {
+    if (!spend(G, 1)) return null;
+    G.intel = G.month; G.trust[p] = clamp(G.trust[p] + 2, 0, 100);
+    return `You meet privately with ${PARTY[p].name} leaders. You now have exact whip counts for every bill this month.`;
+  },
+  sponsor(world, G, key, p, repeal) {
+    if (G.trust[p] < 40 || !spend(G, 1)) return null;
+    const b = { id: G.nextBill++, kind: 'policy', policy: key, repeal, sponsor: p, stage: 'house', intro: G.month, lastMove: G.month, size: 1, tries: 0, comp: [] };
+    G.bills.push(b); markHelp(world, G, b);
+    return `At your urging, the ${PARTY[p].name} Party introduces a bill: ${billTitle(b)}.`;
+  },
+  compact(world, G, region, focus) {
+    if (!spend(G, 2)) return null;
+    const ids = world.regions[region].states.filter(id => world.states[id].governor.trust >= 40);
+    const F = COMPACTS[focus];
+    G.compacts.push({ region, focus, states: ids, start: G.month, gauge: F.gauge, amount: F.amount });
+    for (const id of ids) world.states[id].governor.trust = clamp(world.states[id].governor.trust + 3, 0, 100);
+    return `You broker the ${world.regions[region].name} ${F.name}. ${ids.length} of ${world.regions[region].states.length} governors sign on for two years.`;
+  },
+};
+const COMPROMISES = {
+  scale: { name: 'Scale it back', note: b => b.kind === 'budget' ? 'Trim spending: wins Homestead and Concord votes' : 'Cut the size by 30%: smaller costs and effects, softer opposition', done: b => b.kind === 'budget' ? 'spending is trimmed' : 'its size is cut by 30%' },
+  carve: { name: 'Exempt the hardest-hit states', note: () => 'The 10 states it would hurt most are spared its costs', done: b => `${(b.carveStates || []).length} hard-hit states are exempted` },
+  sunset: { name: 'Add a sunset', note: () => 'The law expires after 4 years unless renewed', done: () => 'it will expire after four years' },
+};
+const COMPACTS = {
+  schools: { name: 'schools compact', gauge: 'education', amount: 1.5, desc: 'Shared teacher training and curricula (+1.5 Education target)' },
+  policing: { name: 'public-safety compact', gauge: 'safety', amount: 2, desc: 'Shared crisis teams and data (+2 Safety target)' },
+  jobs: { name: 'jobs compact', gauge: 'wealth', amount: 1.5, desc: 'Joint investment and job training (+1.5 Wealth target)' },
+  health: { name: 'health compact', gauge: 'health', amount: 1.5, desc: 'Shared rural clinics and nurse training (+1.5 Health target)' },
+};
 
 /* =====================================================================
    GEOMETRY: smoothed outlines from the cell grid
@@ -1485,13 +1867,13 @@ const MODES = [
 ];
 const TABS = [
   { key: 'month', name: 'Briefing' },
+  { key: 'bills', name: 'Bills' },
   { key: 'state', name: 'State' },
-  { key: 'nation', name: 'Nation' },
   { key: 'capitol', name: 'Capitol' },
-  { key: 'list', name: 'States' },
+  { key: 'nation', name: 'Nation' },
   { key: 'game', name: 'Game' },
 ];
-const S = { world: null, game: null, geo: null, rasters: null, mode: 'wellbeing', sub: { people: 'population', politics: 'lean', wellbeing: 'score' }, tab: 'month', selected: -1, listSort: 'pop', chronicle: [], view: { z: 1, ox: 0, oy: 0 }, legendCollapsed: typeof window !== 'undefined' && window.matchMedia('(orientation: portrait)').matches, created: null };
+const S = { world: null, game: null, geo: null, rasters: null, mode: 'wellbeing', sub: { people: 'population', politics: 'lean', wellbeing: 'score' }, tab: 'month', pick: null, selected: -1, listSort: 'pop', chronicle: [], view: { z: 1, ox: 0, oy: 0 }, legendCollapsed: typeof window !== 'undefined' && window.matchMedia('(orientation: portrait)').matches, created: null };
 const $ = id => document.getElementById(id);
 const fmtInt = n => n.toLocaleString('en-US');
 const fmtPop = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2) + 'M' : Math.round(n / 1000) + 'K';
@@ -1811,7 +2193,7 @@ function renderTurnbar() {
     <button class="small" id="next6" ${hold ? 'disabled' : ''}>+6 mo</button>
     <button class="primary" id="nextMonth" ${hold ? 'disabled' : ''}>${hold ? 'Paused' : 'Next month ▸'}</button>`;
 }
-const newsIcon = n => n.kind === 'event' ? EVENT[n.type].icon : n.kind === 'milestone' ? '🏅' : n.kind === 'review' ? '📊' : '🏛️';
+const newsIcon = n => n.kind === 'event' ? EVENT[n.type].icon : n.kind === 'milestone' ? '🏅' : n.kind === 'review' ? '📊' : n.kind === 'arbiter' ? '🤝' : n.kind === 'law' ? '📜' : '🏛️';
 function newsRow(n) {
   const sel = n.states ? ` data-sel="${n.states[0]}"` : '';
   return `<div class="news ${n.good ? 'good' : 'bad'}${n.states ? ' pick' : ''}"${sel}><span class="ic">${newsIcon(n)}</span><span class="tx">${esc(n.text)}</span></div>`;
@@ -1854,9 +2236,169 @@ function terrainSummary(st) {
   const tot = counts.reduce((a, [n]) => a + n, 0);
   return counts.slice(0, 4).map(([n, k]) => `${TERRAIN[k].name} ${Math.round(n / tot * 100)}%`).join(' · ');
 }
+/* ---------- lawmaking UI (stage 4) ---------- */
+const supportWord = s => s > 0.5 ? 'For' : s > 0.15 ? 'Leans for' : s > -0.15 ? 'Split' : s > -0.5 ? 'Leans against' : 'Against';
+const supportColor = s => s > 0.15 ? '#1f6b4f' : s > -0.15 ? '#7a6a2a' : '#a03a2c';
+const STAGES = [['house', 'House'], ['senate', 'Senate'], ['president', 'President']];
+function apDots(G) { return `<span class="ap">${Array.from({ length: AP_PER_MONTH }, (_, i) => `<span class="${i < G.ap ? 'full' : ''}"></span>`).join('')}</span>`; }
+function whip(b, chamber) { // estimated count, exact after a private meeting this month
+  const w = S.world, G = S.game, v = countVotes(w, G, b, chamber).total;
+  const exact = G.intel === G.month, spread = chamber === 'house' ? 9 : 3;
+  const need = chamber === 'house' ? 218 : needsSenate(b), of = chamber === 'house' ? 435 : 100;
+  if (exact) return { text: `${v}`, v, need, of, ok: v >= need, close: Math.abs(v - need) <= spread };
+  const est = clamp(Math.round(v + hashGauss(b.id, G.month, chamber === 'house' ? 5 : 6) * spread * 0.6), 0, of);
+  return { text: `${Math.max(0, est - spread)}–${Math.min(of, est + spread)}`, v: est, need, of, ok: est - spread >= need, close: !(est - spread >= need) && est + spread >= need };
+}
+function whipLine(b) {
+  const parts = [];
+  for (const ch of ['house', 'senate']) {
+    if (ch === 'house' && b.stage !== 'house') continue;
+    const r = whip(b, ch), lab = ch === 'house' ? 'House' : (r.need === 60 ? 'Senate (60 to end a filibuster)' : 'Senate (simple majority)');
+    parts.push(`<span class="whip ${r.ok ? 'ok' : r.close ? 'close' : 'no'}">${lab}: ${r.text} yes of ${r.need} needed</span>`);
+  }
+  if (b.stage === 'president') { const sign = presidentSigns(S.world, S.game, b); parts.push(`<span class="whip ${sign ? 'ok' : 'no'}">President: ${sign ? 'expected to sign' : 'likely veto'}</span>`); }
+  if (b.stage === 'override') { const h = countVotes(S.world, S.game, b, 'house').total, s = countVotes(S.world, S.game, b, 'senate').total; parts.push(`<span class="whip ${h >= 290 && s >= 67 ? 'ok' : 'no'}">Override: House ~${h} of 290 · Senate ~${s} of 67</span>`); }
+  return parts.join('');
+}
+function effectSummary(b) {
+  const w = S.world, G = S.game;
+  if (b.kind === 'budget') return `Funds the government for fiscal year ${b.fy}. Without it by September 30: a stopgap or a shutdown.${b.trim ? ' Spending trimmed.' : ''}`;
+  const avg = {}; let help = 0, hurt = 0;
+  for (const st of w.states) { const e = billEffects(b, st); for (const k in e) avg[k] = (avg[k] || 0) + e[k] / 50; const bn = billBenefit(b, st); if (bn > 0.4) help++; else if (bn < -0.4) hurt++; }
+  const top = Object.entries(avg).filter(([, v]) => Math.abs(v) >= 0.1).sort((a, c) => Math.abs(c[1]) - Math.abs(a[1])).slice(0, 3).map(([k, v]) => `${GAUGES.find(g => g.key === k).name} ${signed(v)}`).join(', ');
+  const cost = billCost(b), parts = b.kind === 'bundle' ? b.parts : [b];
+  const ramp = Math.max(...parts.map(x => POLICY[x.policy].ramp));
+  return `Average effect on targets: ${top || 'small'} (full effect after ${ramp} months). Helps ${help} states, hurts ${hurt}. ${cost > 0.05 ? `Adds ${cost.toFixed(1)}% of output to the yearly deficit.` : cost < -0.05 ? `Cuts the deficit by ${(-cost).toFixed(1)}%.` : 'Roughly budget-neutral.'}`;
+}
+function billCard(b) {
+  const w = S.world, G = S.game, pk = S.pick && S.pick.bill === b.id ? S.pick.act : null;
+  const idx = STAGES.findIndex(([k]) => k === (b.stage === 'override' ? 'president' : b.stage));
+  const stages = STAGES.map(([k, n], i) => `<span class="${i < idx ? 'done' : i === idx ? 'now' : ''}">${n}</span>`).join('<i>›</i>') + (b.stage === 'override' ? '<i>›</i><span class="now">Veto override</span>' : '');
+  const pos = PK.map(p => { const s = partySupport(w, G, b, p); return `<span class="pos"><span class="dot" style="background:${PARTY[p].color}"></span>${PARTY[p].name} <b style="color:${supportColor(s)}">${supportWord(s)}</b></span>`; }).join('');
+  const tags = [];
+  if (b.talks && G.month - b.talks.month <= 2) tags.push(`Talks under way (${b.talks.parties.map(p => p).join('')})`);
+  if (b.appeal && G.month - b.appeal.month <= 2) tags.push(`Your public appeal ${b.appeal.dir > 0 ? 'for' : 'against'}`);
+  if (b.size < 1) tags.push('Scaled back 30%'); if (b.trim) tags.push('Spending trimmed');
+  if (b.carve) tags.push(`${(b.carveStates || []).length} states exempted`); if (b.sunset) tags.push('4-year sunset');
+  if (b.arb) tags.push('You are involved');
+  const dis = n => G.ap < n ? 'disabled' : '';
+  let picker = '';
+  if (pk === 'compromise') {
+    picker = `<div class="picker"><div class="note">Pick a compromise. Counts show the expected result.</div>${Object.entries(COMPROMISES).filter(([k]) => !b.comp.includes(k) && !(k !== 'scale' && b.kind === 'budget')).map(([k, c]) => {
+      const t = previewCompromise(b, k);
+      return `<button class="opt" data-act="compromise" data-bill="${b.id}" data-arg="${k}" ${dis(1)}><b>${c.name}</b><span>${esc(c.note(b))} → House ~${t.h}, Senate ~${t.s}</span></button>`; }).join('') || '<div class="note">No compromises left for this bill.</div>'}</div>`;
+  } else if (pk === 'appeal') {
+    const recent = G.month - G.lastAppeal < 6;
+    picker = `<div class="picker"><div class="note">Go over the leaders' heads to the public. Parties on the other side lose trust in you${recent ? '. Your last appeal was recent: this one is weaker and costs more standing' : ''}.</div>
+      <button class="opt" data-act="appeal" data-bill="${b.id}" data-arg="1" ${dis(1)}><b>Appeal for it</b><span>Moves wavering members toward yes</span></button>
+      <button class="opt" data-act="appeal" data-bill="${b.id}" data-arg="-1" ${dis(1)}><b>Appeal against it</b><span>Moves wavering members toward no</span></button></div>`;
+  } else if (pk === 'bundle') {
+    const others = G.bills.filter(x => x !== b && x.stage !== 'dead' && x.stage !== 'law' && x.kind !== 'budget');
+    picker = `<div class="picker"><div class="note">Tie this bill to another into one package: each side gets something it wants. The package starts again in the House.</div>${others.map(x => `<button class="opt" data-act="bundle" data-bill="${b.id}" data-arg="${x.id}" ${dis(2)}><b>+ ${esc(billTitle(x))}</b><span>${PK.map(p => `${p} ${supportWord(partySupport(w, G, { kind: 'bundle', parts: [...(b.kind === 'bundle' ? b.parts : [b]), ...(x.kind === 'bundle' ? x.parts : [x])] }, p))}`).join(' · ')}</span></button>`).join('') || '<div class="note">There is no other bill to tie it to.</div>'}</div>`;
+  }
+  return `<div class="bill">
+    <div class="btitle">${esc(billTitle(b))}</div>
+    <div class="note">${b.kind === 'budget' ? 'Sent by the President' : `Sponsor: ${PARTY[b.sponsor].name}`} · introduced ${monthLabel(b.intro)}</div>
+    <div class="stages">${stages}</div>
+    <div class="note" style="margin:4px 0">${esc(b.kind === 'policy' ? POLICY[b.policy].desc : '')} ${effectSummary(b)}</div>
+    <div class="positions">${pos}</div>
+    <div class="whips">${whipLine(b)}</div>
+    ${tags.length ? `<div class="tags">${tags.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
+    <div class="acts">
+      <button class="small" data-act="convene" data-bill="${b.id}" ${dis(1)} ${b.talks && b.talks.month === G.month ? 'disabled' : ''}>Convene talks · 1</button>
+      <button class="small ${pk === 'compromise' ? 'on' : ''}" data-pick="compromise" data-bill="${b.id}">Compromise · 1</button>
+      <button class="small ${pk === 'appeal' ? 'on' : ''}" data-pick="appeal" data-bill="${b.id}">Appeal · 1</button>
+      ${b.kind !== 'budget' ? `<button class="small ${pk === 'bundle' ? 'on' : ''}" data-pick="bundle" data-bill="${b.id}">Bundle · 2</button>` : ''}
+    </div>${picker}</div>`;
+}
+function applyCompromise(w, b, kind) {
+  if (kind === 'scale') { if (b.kind === 'budget') b.trim = true; else b.size = 0.7; }
+  if (kind === 'carve') { const base = { ...b, carveStates: [] }; b.carve = true; b.carveStates = w.states.map(s => [s.id, billBenefit(base, s)]).filter(([, v]) => v < 0).sort((x, y) => x[1] - y[1]).slice(0, 10).map(([id]) => id); }
+  if (kind === 'sunset') b.sunset = true;
+  b.comp = [...b.comp, kind];
+}
+function previewCompromise(b, kind) {
+  const t = { ...b, comp: [...b.comp] }; applyCompromise(S.world, t, kind);
+  return { h: countVotes(S.world, S.game, t, 'house').total, s: countVotes(S.world, S.game, t, 'senate').total };
+}
+function influenceBlock(G) {
+  return `<div class="infl"><div><b>Actions this month</b> ${apDots(G)} <span class="note">${G.ap} of ${AP_PER_MONTH} left</span></div>
+    <div class="note">Public standing <b>${Math.round(G.standing)}</b> · trust: ${PK.map(p => `<span class="tchip" style="border-color:${PARTY[p].color}">${PARTY[p].name} <b>${Math.round(G.trust[p])}</b></span>`).join(' ')}</div></div>`;
+}
+function budgetLine(G) {
+  const m = G.month, fyNext = m % 12 >= 9 ? fyOf(m) + 1 : fyOf(m) + 1;
+  if (G.shutdown != null) return `<div class="alert">⛔ The government is shut down (since ${monthLabel(G.shutdown)}). Every month costs Happiness and Trust in every state until a budget passes.</div>`;
+  const funded = G.funded >= fyNext, dl = 8 + (fyNext - 1) * 12;
+  return `<div class="note">Budget for fiscal year ${fyNext}: ${funded ? '<b>passed</b>' : `due by end of ${monthLabel(dl)}${dl - m >= 0 ? ` (${dl - m} mo)` : ''}`} · debt ${Math.round(G.debt)}% of output · deficit ${deficit(G).toFixed(1)}% a year</div>`;
+}
+function renderBills(P) {
+  const w = S.world, G = S.game;
+  const live = G.bills.filter(b => b.stage !== 'dead' && b.stage !== 'law');
+  const recent = G.bills.filter(b => b.stage === 'dead');
+  const inPlay = new Set(live.flatMap(b => b.kind === 'bundle' ? b.parts.map(x => x.policy) : [b.policy]));
+  let propose = '';
+  if (S.pick && S.pick.act === 'propose') {
+    const pol = S.pick.policy ? POLICY[S.pick.policy] : null;
+    if (!pol) propose = `<div class="picker"><div class="note">Which bill? Repeals appear for laws already in force.</div>${POLICIES.filter(p => !inPlay.has(p.key)).map(p => { const rep = !!lawActive(G, p.key); return `<button class="opt" data-pick="propose" data-arg="${p.key}"><b>${rep ? 'Repeal: ' : ''}${esc(p.name)}</b><span>${esc(ISSUES.find(i => i.key === p.issue).name)} · ${PK.map(k => `${k} ${supportWord(p.support[k] * (rep ? -1 : 1))}`).join(' · ')}</span></button>`; }).join('')}</div>`;
+    else {
+      const rep = !!lawActive(G, pol.key);
+      propose = `<div class="picker"><div class="note"><b>${rep ? 'Repeal: ' : ''}${esc(pol.name)}</b> — ${esc(pol.desc)} Which party will sponsor it? A party needs trust in you of 40+ and must favour the bill.</div>${PK.map(k => { const s = pol.support[k] * (rep ? -1 : 1), ok = G.trust[k] >= 40 && s > 0.2; return `<button class="opt" data-act="sponsor" data-arg="${pol.key}" data-party="${k}" ${ok && G.ap >= 1 ? '' : 'disabled'}><b><span class="dot" style="background:${PARTY[k].color}"></span>${PARTY[k].name}</b><span>${supportWord(s)} · trust ${Math.round(G.trust[k])}${!ok ? (s <= 0.2 ? ' · not interested' : ' · does not trust you enough') : ''}</span></button>`; }).join('')}</div>`;
+    }
+  }
+  let compact = '';
+  if (S.pick && S.pick.act === 'compact') {
+    if (S.pick.region == null) compact = `<div class="picker"><div class="note">Which region? Only governors who trust you (40+) sign on.</div>${w.regions.map((g, r) => { const n = g.states.filter(id => w.states[id].governor.trust >= 40).length; return `<button class="opt" data-pick="compact" data-arg="${r}" ${G.compacts.some(c => c.region === r && G.month - c.start < 24) ? 'disabled' : ''}><b><span class="dot" style="background:${g.color}"></span>${esc(g.name)}</b><span>${n} of ${g.states.length} governors would join</span></button>`; }).join('')}</div>`;
+    else compact = `<div class="picker"><div class="note">${esc(w.regions[S.pick.region].name)}: what should the compact do?</div>${Object.entries(COMPACTS).map(([k, c]) => `<button class="opt" data-act="compact" data-arg="${S.pick.region}" data-party="${k}" ${G.ap >= 2 ? '' : 'disabled'}><b>${esc(c.name[0].toUpperCase() + c.name.slice(1))}</b><span>${esc(c.desc)} for 2 years</span></button>`).join('')}</div>`;
+  }
+  const laws = G.laws.filter(l => l.kind === 'policy');
+  P.innerHTML = `
+    <h2>Congress</h2>
+    ${influenceBlock(G)}
+    ${budgetLine(G)}
+    <div class="note" style="margin-top:6px">You have no vote and no veto. Convene talks to get a bill to the floor, broker compromises, tie bills together, or appeal to the public. Each month one stage can move: House, then Senate, then the President.</div>
+    <h3>Bills in Congress (${live.length})</h3>
+    ${live.length ? live.map(billCard).join('') : '<div class="note">No bills are moving. Leaders introduce bills every few months, or you can ask a party to introduce one.</div>'}
+    <div class="row2"><button class="${S.pick && S.pick.act === 'propose' ? 'on' : ''}" data-pick="propose" data-arg="">Ask a party to introduce a bill · 1</button></div>
+    ${propose}
+    <h3>Laws in force (${laws.length})</h3>
+    ${laws.length ? laws.map(l => { const k = clamp((G.month - l.enacted) / POLICY[l.policy].ramp, 0, 1); return `<div class="lawrow"><b>${esc(POLICY[l.policy].name)}</b>${l.size < 1 ? ' <span class="note">(scaled back)</span>' : ''}<div class="note">Since ${monthLabel(l.enacted)} · ${Math.round(k * 100)}% in effect${l.sunsetAt ? ` · expires ${monthLabel(l.sunsetAt)}` : ''}${l.federal && !l.ruled ? ' · may face a court challenge' : ''}${l.carveStates && l.carveStates.length ? ` · ${l.carveStates.length} states exempt` : ''}</div></div>`; }).join('') : '<div class="note">None yet.</div>'}
+    <h3>Governors' compacts</h3>
+    <div class="note">Bring a region's governors together on a shared program, outside Congress (2 actions).</div>
+    ${G.compacts.filter(c => G.month - c.start < 24).map(c => `<div class="lawrow"><b>${esc(w.regions[c.region].name)} ${esc(COMPACTS[c.focus].name)}</b><div class="note">${c.states.length} states · until ${monthLabel(c.start + 24)}</div></div>`).join('')}
+    <div class="row2"><button class="${S.pick && S.pick.act === 'compact' ? 'on' : ''}" data-pick="compact" data-arg="">Broker a governors' compact · 2</button></div>
+    ${compact}
+    ${recent.length ? `<h3>Recently failed</h3>${recent.map(b => `<div class="lawrow note">${esc(billTitle(b))}</div>`).join('')}` : ''}`;
+}
+function crisisRows(G) {
+  const w = S.world;
+  const list = G.events.filter(e => !EVENT[e.type].good && MEDIABLE[e.type] && eventStrength(e, G.month) > 0);
+  if (!list.length) return '';
+  return `<h3>Crises you can help with</h3>${list.map(e => {
+    const st = w.states[e.states[0]], chance = Math.round(mediateChance(G, st) * 100);
+    return `<div class="news bad pick" data-sel="${st.id}"><span class="ic">${EVENT[e.type].icon}</span><span class="tx">${esc(e.states.map(i => w.states[i].name).join(', '))}: ${esc(EVENT[e.type].text(st.name, e, st).replace(/^.*?:\s*/, ''))}
+      <div style="margin-top:5px">${e.mediated ? `<span class="note">${e.soften ? 'You helped: harm halved' : 'Your effort fell short'}</span>` : `<button class="small" data-act="mediate" data-ev="${G.events.indexOf(e)}" ${G.ap < 1 ? 'disabled' : ''}>${MEDIABLE[e.type]} · 1</button> <span class="note">${chance}% chance · Governor ${esc(st.governor.name)} trusts you ${Math.round(st.governor.trust)}</span>`}</div></span></div>`; }).join('')}`;
+}
+function doAction(t) {
+  const w = S.world, G = S.game, a = t.dataset.act, b = G.bills.find(x => x.id === +t.dataset.bill);
+  let text = null;
+  if (a === 'convene') text = ACT.convene(w, G, b);
+  else if (a === 'compromise') text = ACT.compromise(w, G, b, t.dataset.arg);
+  else if (a === 'appeal') text = ACT.appeal(w, G, b, +t.dataset.arg);
+  else if (a === 'bundle') text = ACT.bundle(w, G, b, G.bills.find(x => x.id === +t.dataset.arg));
+  else if (a === 'mediate') text = ACT.mediate(w, G, G.events[+t.dataset.ev]);
+  else if (a === 'backchannel') text = ACT.backchannel(w, G, t.dataset.party);
+  else if (a === 'sponsor') text = ACT.sponsor(w, G, t.dataset.arg, t.dataset.party, !!lawActive(G, t.dataset.arg));
+  else if (a === 'compact') text = ACT.compact(w, G, +t.dataset.arg, t.dataset.party);
+  if (!text) { toast(G.ap < 1 ? 'No actions left this month' : 'That is not possible right now'); return; }
+  chronicle(text); S.pick = null;
+  G.lastNews = [...G.lastNews, { kind: 'arbiter', good: true, text }];
+  renderAll(); toast(text.length > 110 ? text.slice(0, 107) + '…' : text);
+}
+
 function renderPanel() {
   const P = $('panel'), w = S.world; if (!w) { P.innerHTML = ''; return; }
   const pol = w.pol;
+  if (S.tab === 'bills') { renderBills(P); return; }
   if (S.tab === 'state') {
     const st = w.states[S.selected];
     if (!st) { P.innerHTML = `<div class="empty">Tap a state on the map, or pick one from the States list.</div>`; return; }
@@ -1881,7 +2423,8 @@ function renderPanel() {
       ${(() => { const evs = S.game.events.filter(e => e.states.includes(st.id) && eventStrength(e, S.game.month) > 0); return evs.length ? `<h3>Happening here</h3>${evs.map(e => `<div class="news ${EVENT[e.type].good ? 'good' : 'bad'}"><span class="ic">${EVENT[e.type].icon}</span><span class="tx">${esc(EVENT[e.type].text(st.name, e, w.states[e.states[0]]))} <span class="note">· since ${monthLabel(e.start)}, ${EVENT[e.type].good ? 'boost fades over' : 'recovery takes'} ${e.dur - (S.game.month - e.start)} more months</span></span></div>`).join('')}` : ''; })()}
       <h3>Governor</h3>
       <div class="kv"><b>${esc(st.governor.name)}</b> ${partyChip(st.governor.party)}</div>
-      <div class="note">Next election ${monthLabel(st.governor.nextElection)} · trust in you ${st.governor.trust}</div>
+      <div class="note">Next election ${monthLabel(st.governor.nextElection)} · trust in you ${Math.round(st.governor.trust)}</div>
+      ${(() => { const rows = S.game.laws.filter(l => l.kind === 'policy').map(l => { const e = billEffects(l, st), k = clamp((S.game.month - l.enacted) / POLICY[l.policy].ramp, 0, 1); const top = Object.entries(e).filter(([, v]) => Math.abs(v * k) >= 0.1).map(([g, v]) => `${GAUGES.find(x => x.key === g).name} ${signed(v * k)}`).join(', '); return top ? `<div class="kv">${esc(POLICY[l.policy].name)} <span class="note">${top}</span></div>` : ''; }).join(''); return rows ? `<h3>Federal laws here</h3>${rows}<div class="note">Current effect on this state's targets.</div>` : ''; })()}
       <h3>State legislature</h3>
       ${stacked(L.seats, 100, { mark: 50 })}
       <div class="note">${L.control ? `${PARTY[L.control].name} majority` : 'No party has a majority'} · next election ${monthLabel(L.nextElection)}</div>
@@ -1903,7 +2446,7 @@ function renderPanel() {
     const G = S.game, h = G.history, cur = h[h.length - 1], prev = h.length > 1 ? h[h.length - 2] : cur;
     const ongoing = G.events.filter(e => e.start < G.month && eventStrength(e, G.month) > 0).sort((a, b) => b.start - a.start);
     const watch = w.states.slice().sort((a, b) => stateScore(a) - stateScore(b)).slice(0, 5);
-    const ahead = [[8, 'Budget deadline (fiscal year starts in October)'], [ELECTION_MONTH(2), 'Midterm elections'], [ELECTION_MONTH(4), 'Presidential election']].filter(([mm]) => mm >= G.month);
+    const ahead = [[8 + Math.max(0, Math.floor((G.month - 8 + 11) / 12)) * 12, 'Budget deadline (fiscal year starts in October)'], [ELECTION_MONTH(2), 'Midterm elections'], [ELECTION_MONTH(4), 'Presidential election']].filter(([mm]) => mm >= G.month);
     P.innerHTML = `
       <h2>${monthLabel(G.month)}</h2>
       <div class="stats">
@@ -1912,15 +2455,19 @@ function renderPanel() {
         <div class="stat"><b>${econLabel(G.econ.cycle)}</b><span>Economy</span></div>
         <div class="stat"><b>${Math.round(G.approval)}%</b><span>President's approval</span></div>
       </div>
+      ${influenceBlock(G)}
+      ${budgetLine(G)}
       <h3>${G.month === 0 ? 'Your first briefing' : (G.lastSpan > 1 ? `The last ${G.lastSpan} months` : 'This month')}</h3>
-      ${G.month === 0 ? `<div class="note">The new government has just taken office. Press <b>Next month</b> to let a month pass; storms, strikes, booms and the economy will move each state's six gauges. Your own actions as Arbiter (talks, compromises, appeals and mediation) arrive in a later build — for now, watch where the country is fragile.</div>`
+      ${G.month === 0 ? `<div class="note">The new government has just taken office. You are the Arbiter: no vote, no veto, only trust. Each month you have ${AP_PER_MONTH} actions. Open <b>Bills</b> to convene talks, broker compromises or appeal to the public; help states through crises below; then press <b>Next month</b>.</div>${G.lastNews.map(newsRow).join('')}`
         : (G.lastNews.length ? G.lastNews.map(newsRow).join('') : '<div class="note">A quiet month.</div>')}
+      ${(() => { const n = G.bills.filter(b => b.stage !== 'dead' && b.stage !== 'law').length; return n ? `<div class="row2"><button class="small" data-tab="bills">${n} bill${n === 1 ? '' : 's'} in Congress ›</button></div>` : ''; })()}
+      ${crisisRows(G)}
       ${ongoing.length ? `<h3>Still in effect</h3>${ongoing.map(e => { const names = e.states.map(i => w.states[i].name).join(', '); return `<div class="news pick ${EVENT[e.type].good ? 'good' : 'bad'}" data-sel="${e.states[0]}"><span class="ic">${EVENT[e.type].icon}</span><span class="tx">${esc(names)} <span class="note">· since ${monthLabel(e.start)}</span></span></div>`; }).join('')}` : ''}
       <h3>Watch list: lowest scores</h3>
       <table>${watch.map(s => `<tr class="pick" data-sel="${s.id}"><td>${esc(s.name)}</td><td class="note">${esc(GAUGES.slice().sort((a, b) => s.g[a.key] - s.g[b.key]).slice(0, 2).map(g => `${g.name} ${Math.round(s.g[g.key])}`).join(', '))}</td><td class="n"><b>${Math.round(stateScore(s))}</b> <span class="note">${signed(scoreChange(s))}</span></td></tr>`).join('')}</table>
       <h3>Ahead</h3>
       <table>${ahead.map(([mm, t]) => `<tr><td>${monthLabel(mm)}</td><td>${t}</td><td class="n note">${mm - G.month === 0 ? 'now' : `in ${mm - G.month} mo`}</td></tr>`).join('')}</table>
-      ${G.month >= HOLD_MONTH ? '<div class="note" style="margin-top:10px">This build pauses here, just before the midterms. Elections are built in stage 5; lawmaking (stage 4) comes first.</div>' : ''}`;
+      ${G.month >= HOLD_MONTH ? '<div class="note" style="margin-top:10px">This build pauses here, just before the midterms. Elections arrive in the next stage. You can still use this month\'s actions.</div>' : ''}`;
   } else if (S.tab === 'nation') {
     const pop = w.states.reduce((a, s) => a + s.pop, 0), area = w.states.reduce((a, s) => a + s.area, 0);
     const byPop = w.states.slice().sort((a, b) => b.pop - a.pop);
@@ -1942,6 +2489,8 @@ function renderPanel() {
       <div class="stats">
         <div class="stat"><b>${econLabel(S.game.econ.cycle)}</b><span>Economy</span></div>
         <div class="stat"><b>${Math.round(S.game.approval)}%</b><span>President's approval</span></div>
+        <div class="stat"><b>${Math.round(S.game.debt)}%</b><span>National debt (share of yearly output)</span></div>
+        <div class="stat"><b>${deficit(S.game).toFixed(1)}%</b><span>Yearly deficit${S.game.debt > 100 ? ' · debt above 100% drags on Wealth' : ''}</span></div>
       </div>
       <h3>Average gauges (all states equal)</h3>
       ${gaugeBars(avg)}
@@ -1956,7 +2505,8 @@ function renderPanel() {
       <h3>Communities nationwide</h3>
       ${bars(nationalMix(w, 'communities', COMMUNITIES), COMMUNITIES)}
       <h3>Economy nationwide</h3>
-      ${bars(nationalMix(w, 'economy', SECTORS), SECTORS)}`;
+      ${bars(nationalMix(w, 'economy', SECTORS), SECTORS)}
+      <h3>All 50 states</h3>${statesTable(w)}`;
   } else if (S.tab === 'capitol') {
     const pr = pol.president, le = pr.lastElection, ld = pol.leaders;
     const majText = (m, total) => m.partners.length ? `Coalition: ${[m.lead, ...m.partners].map(k => PARTY[k].name).join(' + ')} (${m.size} of ${total})` : `${PARTY[m.lead].name} majority (${m.size} of ${total})`;
@@ -1989,7 +2539,8 @@ function renderPanel() {
       ${pol.court.map(j => `<tr><td>${esc(j.name)}${j.chief ? ' <span class="note">(Chief)</span>' : ''}</td><td class="n">${j.age}</td><td style="white-space:nowrap"><span class="dot" style="background:${PARTY[j.party].color}"></span>${PARTY[j.party].name}</td><td>${courtLabel(j.lean)}</td></tr>`).join('')}
       </table>
       <h3>Parties</h3>
-      ${PARTIES.map(p => { const q = pol.parties.find(x => x.key === p.key); return `<div class="party"><div><span class="dot" style="background:${p.color}"></span><b>${p.full}</b> <span class="note">(${p.key})</span></div><div class="note">${p.tagline}</div><div class="pnums">House ${q.house} · Senate ${q.senate} · Governors ${q.governors} · Legislatures ${q.legislatures} · Trust in you ${q.trust}</div></div>`; }).join('')}
+      <div class="note">Trust decides who comes to your talks (30+), who will sponsor a bill for you (40+), and how far talks move votes. Helping a party pass what it wants raises trust; appeals against it, or favouring one side, lower it.</div>
+      ${PARTIES.map(p => { const q = pol.parties.find(x => x.key === p.key); return `<div class="party"><div><span class="dot" style="background:${p.color}"></span><b>${p.full}</b> <span class="note">(${p.key})</span></div><div class="note">${p.tagline}</div><div class="pnums">House ${q.house} · Senate ${q.senate} · Governors ${q.governors} · Legislatures ${q.legislatures} · Trust in you <b>${Math.round(S.game.trust[p.key])}</b></div><div style="margin-top:6px"><button class="small" data-act="backchannel" data-party="${p.key}" ${S.game.ap < 1 ? 'disabled' : ''}>Meet privately · 1</button> <span class="note">exact whip counts this month, +2 trust</span></div></div>`; }).join('')}
       <h3>Where the parties stand</h3>
       ${ISSUES.map(i => `<div class="issue"><div class="iname">${i.name}</div><div class="itrack">${PARTIES.map((p, n) => `<span class="idot" style="left:${(p.pos[i.key] + 2) / 4 * 100}%;top:${3 + n * 3}px;background:${p.color}" title="${p.name}"></span>`).join('')}</div><div class="iends"><span>${i.lo}</span><span>${i.hi}</span></div></div>`).join('')}
       <h3>Calendar</h3>
@@ -1998,13 +2549,6 @@ function renderPanel() {
         <tr><td>${monthLabel(ELECTION_MONTH(2))}</td><td>Midterms: all 435 House seats, ${classes[0].n} Senate seats, ${govUp(2)} governors, all 50 legislatures</td></tr>
         <tr><td>${monthLabel(ELECTION_MONTH(4))}</td><td>President, ${classes[1].n} Senate seats, ${govUp(4)} governors, the House again</td></tr>
         <tr><td>${monthLabel(ELECTION_MONTH(10))}</td><td>First census: House seats re-apportioned</td></tr>
-      </table>`;
-  } else if (S.tab === 'list') {
-    const sorts = { pop: ['Population', (a, b) => b.pop - a.pop], score: ['Score', (a, b) => stateScore(a) - stateScore(b)], name: ['Name', (a, b) => a.name.localeCompare(b.name)], region: ['Region', (a, b) => a.region - b.region || b.pop - a.pop] };
-    const list = w.states.slice().sort(sorts[S.listSort][1]);
-    P.innerHTML = `<div class="sortbar">${Object.entries(sorts).map(([k, [n]]) => `<button class="small ${S.listSort === k ? 'on' : ''}" data-sort="${k}">${n}</button>`).join('')}</div>
-      <table><tr><th>State</th><th class="n">Pop.</th><th class="n">EV</th><th>Gov.</th><th class="n">Score</th></tr>
-      ${list.map(s => `<tr class="pick ${S.selected === s.id ? 'sel' : ''}" data-sel="${s.id}"><td><span class="dot" style="background:${w.regions[s.region].color}"></span>${esc(s.name)} <span class="note">${s.code}</span></td><td class="n">${fmtPop(s.pop)}</td><td class="n">${s.ev}</td><td><span class="dot" style="background:${PARTY[s.governor.party].color}"></span>${s.governor.party}</td><td class="n" style="color:${rgb(mix(divColor(stateScore(s)), [0, 0, 0], 0.35))};font-weight:600">${Math.round(stateScore(s))}</td></tr>`).join('')}
       </table>`;
   } else if (S.tab === 'game') {
     P.innerHTML = `
@@ -2021,8 +2565,16 @@ function renderPanel() {
       <h3>Chronicle</h3>
       ${S.chronicle.length ? S.chronicle.slice().reverse().map(c => `<div class="chron"><div class="when">${esc(c.when)}</div>${esc(c.text)}</div>`).join('') : '<div class="note">Nothing yet.</div>'}
       <h3>About</h3>
-      <div class="note">Parties and Politics · build ${BUILD}. Stage 3 of 8: monthly turns, events and scoring. Lawmaking, elections and your Arbiter actions arrive in later stages.</div>`;
+      <div class="note">Parties and Politics · build ${BUILD}. Stage 4 of 8: lawmaking and your Arbiter actions. Elections arrive next.</div>`;
   }
+}
+function statesTable(w) {
+    const sorts = { pop: ['Population', (a, b) => b.pop - a.pop], score: ['Score', (a, b) => stateScore(a) - stateScore(b)], name: ['Name', (a, b) => a.name.localeCompare(b.name)], region: ['Region', (a, b) => a.region - b.region || b.pop - a.pop] };
+    const list = w.states.slice().sort(sorts[S.listSort][1]);
+    return `<div class="sortbar">${Object.entries(sorts).map(([k, [n]]) => `<button class="small ${S.listSort === k ? 'on' : ''}" data-sort="${k}">${n}</button>`).join('')}</div>
+      <table><tr><th>State</th><th class="n">Pop.</th><th class="n">EV</th><th>Gov.</th><th class="n">Score</th></tr>
+      ${list.map(s => `<tr class="pick ${S.selected === s.id ? 'sel' : ''}" data-sel="${s.id}"><td><span class="dot" style="background:${w.regions[s.region].color}"></span>${esc(s.name)} <span class="note">${s.code}</span></td><td class="n">${fmtPop(s.pop)}</td><td class="n">${s.ev}</td><td><span class="dot" style="background:${PARTY[s.governor.party].color}"></span>${s.governor.party}</td><td class="n" style="color:${rgb(mix(divColor(stateScore(s)), [0, 0, 0], 0.35))};font-weight:600">${Math.round(stateScore(s))}</td></tr>`).join('')}
+      </table>`;
 }
 function nationalMix(w, field, defs) {
   const tot = w.states.reduce((a, s) => a + s.pop, 0), out = {};
@@ -2043,11 +2595,13 @@ function saveObject() {
   const w = S.world;
   return {
     game: GAME, version: SAVE_VERSION, build: BUILD, seed: w.seed, created: S.created, savedAt: new Date().toISOString(),
-    stage: 'turns', month: S.game.month, engine: engineSave(S.world, S.game), ui: { mode: S.mode, sub: S.sub, tab: S.tab, selected: S.selected },
+    stage: 'lawmaking', month: S.game.month, engine: engineSave(S.world, S.game), ui: { mode: S.mode, sub: S.sub, tab: S.tab, selected: S.selected },
     chronicle: S.chronicle,
     summary: {
       country: w.countryName, federalCity: w.federal.name,
       regions: w.regions.map(g => ({ name: g.name, states: g.states.map(id => w.states[id].code) })),
+      laws: S.game.laws.map(l => ({ law: POLICY[l.policy].name, since: monthLabel(l.enacted), scaled: l.size < 1 })), billsInCongress: S.game.bills.filter(b => b.stage !== 'dead' && b.stage !== 'law').map(b => ({ bill: billTitle(b), stage: b.stage })),
+      debtPct: Math.round(S.game.debt), shutdown: S.game.shutdown != null, partyTrust: Object.fromEntries(PK.map(k => [k, Math.round(S.game.trust[k])])), standing: Math.round(S.game.standing),
       nationalWellbeing: +nationalWellbeing(w.states).toFixed(2), score: Math.round(S.game.score), approval: Math.round(S.game.approval), economy: econLabel(S.game.econ.cycle),
       president: { name: w.pol.president.name, party: w.pol.president.party, ev: w.pol.president.lastElection.ev },
       house: w.pol.houseCount, senate: w.pol.senateCount, court: w.pol.court.map(j => ({ name: j.name, age: j.age, party: j.party, lean: +j.lean.toFixed(2) })),
@@ -2075,7 +2629,7 @@ function loadSave(obj) {
     const old = { population: 'people', communities: 'people', economy: 'people' };
     if (old[obj.ui.mode]) { S.mode = 'people'; S.sub.people = obj.ui.mode; } else if (MODES.some(m => m.key === obj.ui.mode)) S.mode = obj.ui.mode;
     if (obj.ui.sub) Object.assign(S.sub, obj.ui.sub);
-    S.tab = TABS.some(t => t.key === obj.ui.tab) ? obj.ui.tab : S.tab; S.selected = obj.ui.selected ?? -1;
+    S.tab = obj.ui.tab === 'list' ? 'nation' : TABS.some(t => t.key === obj.ui.tab) ? obj.ui.tab : S.tab; S.selected = obj.ui.selected ?? -1;
   }
   renderAll();
 }
@@ -2086,7 +2640,7 @@ function newWorld(seed, record = true) {
   const t0 = performance.now();
   S.world = generateWorld(seed);
   S.world.pol = generatePolitics(S.world);
-  S.game = initEngine(S.world);
+  S.game = newEngine(S.world);
   S.geo = buildGeometry(S.world);
   S.rasters = buildRasters(S.world);
   assignShadeVariants(S.world);
@@ -2117,9 +2671,9 @@ function playMonths(n) {
     all = all.concat(news);
   }
   if (S.game.month === start) { toast('Paused before the midterm elections (coming in stage 5)'); return; }
-  S.game.lastNews = all; S.game.lastSpan = S.game.month - start;
+  S.game.lastNews = all; S.game.lastSpan = S.game.month - start; S.pick = null;
   const h = S.game.history, d = h[h.length - 1].wb - h[Math.max(0, h.length - 1 - (S.game.month - start))].wb;
-  if (S.tab !== 'state') S.tab = 'month';
+  if (S.tab !== 'state' && S.tab !== 'bills') S.tab = 'month';
   renderAll();
   $('panel').scrollTop = 0;
   toast(`${monthLabel(S.game.month)} · Wellbeing ${h[h.length - 1].wb.toFixed(1)} (${signed(d)}) · ${all.filter(x => x.kind === 'event').length} new events`);
@@ -2127,13 +2681,22 @@ function playMonths(n) {
 function boot() {
   setupInput();
   document.addEventListener('click', async e => {
-    const t = e.target.closest('[data-mode],[data-sub],[data-tab],[data-sel],[data-sort],#newMap,#copySave,#showSave,#loadBtn,#legend,#nextMonth,#next6');
-    if (!t) return;
-    if (t.dataset.mode) { S.mode = t.dataset.mode; renderHeader(); renderLegend(); draw(); autosave(); }
+    const t = e.target.closest('[data-act],[data-pick],[data-mode],[data-sub],[data-tab],[data-sel],[data-sort],#newMap,#copySave,#showSave,#loadBtn,#legend,#nextMonth,#next6');
+    if (!t || t.disabled) return;
+    if (t.dataset.act) doAction(t);
+    else if (t.dataset.pick) {
+      const k = t.dataset.pick, bill = t.dataset.bill ? +t.dataset.bill : null, arg = t.dataset.arg;
+      if (k === 'propose') S.pick = arg ? { act: 'propose', policy: arg } : (S.pick && S.pick.act === 'propose' ? null : { act: 'propose' });
+      else if (k === 'compact') S.pick = arg ? { act: 'compact', region: +arg } : (S.pick && S.pick.act === 'compact' ? null : { act: 'compact' });
+      else S.pick = S.pick && S.pick.act === k && S.pick.bill === bill ? null : { act: k, bill };
+      renderPanel();
+      const pk = $('panel').querySelector('.picker'); if (pk) pk.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+    else if (t.dataset.mode) { S.mode = t.dataset.mode; renderHeader(); renderLegend(); draw(); autosave(); }
     else if (t.id === 'nextMonth') playMonths(1);
     else if (t.id === 'next6') playMonths(6);
     else if (t.dataset.sub) { S.sub[S.mode] = t.dataset.sub; renderLegend(); draw(); autosave(); }
-    else if (t.dataset.tab) { S.tab = t.dataset.tab; renderHeader(); renderPanel(); autosave(); }
+    else if (t.dataset.tab) { S.tab = t.dataset.tab; S.pick = null; renderHeader(); renderPanel(); $('panel').scrollTop = 0; autosave(); }
     else if (t.dataset.sel) selectState(+t.dataset.sel, false);
     else if (t.dataset.sort) { S.listSort = t.dataset.sort; renderPanel(); }
     else if (t.id === 'legend') { S.legendCollapsed = !S.legendCollapsed; renderLegend(); }
